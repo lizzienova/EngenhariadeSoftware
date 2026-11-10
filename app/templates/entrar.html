@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% from "_macros.html" import carta %}
+{% block titulo %}Entrar{% endblock %}
+{% block corpo %}
+<main class="tela-entrar">
+  <section class="tela-entrar__marca">
+    <div class="marca">
+      <span class="marca__logo" aria-hidden="true">D</span>
+      <span class="marca__nome">Duno</span>
+    </div>
+    <div class="leque" aria-hidden="true">
+      {{ carta({"cor": "vermelho", "canto": "7", "centro": "7", "forma": "circulo"}, "xg") }}
+      {{ carta({"cor": "azul", "canto": "+2", "centro": "+2", "forma": "losango"}, "xg") }}
+      {{ carta({"cor": "curinga", "icone": "roda"}, "xg") }}
+    </div>
+    <div class="tela-entrar__chamada">
+      <h1>O jogo de cartas da turma, no navegador.</h1>
+      <p>Crie uma sala, chame quem quiser e jogue em turnos. Cada partida fica salva no seu histórico.</p>
+    </div>
+  </section>
+
+  <section class="tela-entrar__form">
+    <form class="cartao-form" method="post" action="{{ url_for('auth.fazer_login') }}">
+      <div class="pilha">
+        <h2 style="font-size: 24px;">Entrar</h2>
+        <p class="subtitulo">Use seu apelido. Se ele ainda não existir, criamos um jogador novo.</p>
+      </div>
+      {% include "_avisos.html" %}
+      <div class="campo">
+        <label for="apelido">Apelido</label>
+        <input id="apelido" name="apelido" type="text" placeholder="ex.: bia_cartas" autocomplete="nickname" required autofocus>
+        <span class="ajuda">3 a 20 caracteres: letras, números e _</span>
+      </div>
+      <button class="btn btn--primario btn--bloco" type="submit">Entrar</button>
+    </form>
+  </section>
+</main>
+{% endblock %}

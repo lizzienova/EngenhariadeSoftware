@@ -1,0 +1,30 @@
+{% macro carta(c, tamanho="", extra="") -%}
+<span class="carta carta--{{ c.cor }}{% if tamanho %} carta--{{ tamanho }}{% endif %}{% if extra %} {{ extra }}{% endif %}" aria-hidden="true">
+  {%- if c.canto %}<span class="carta__canto">{{ c.canto }}</span>{% endif %}
+  {%- if c.icone == "roda" %}<span class="carta__roda"></span>
+  {%- elif c.icone == "inverter" %}<svg class="carta__icone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 1 21 5 17 9"></polyline><path d="M3 11V9a4 4 0 0 1 4-4h14"></path><polyline points="7 23 3 19 7 15"></polyline><path d="M21 13v2a4 4 0 0 1-4 4H3"></path></svg>
+  {%- elif c.icone == "pular" %}<svg class="carta__icone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><circle cx="12" cy="12" r="9"></circle><line x1="5.6" y1="18.4" x2="18.4" y2="5.6"></line></svg>
+  {%- else %}<span class="carta__centro{% if c.centro|length > 1 %} carta__centro--curto{% endif %}">{{ c.centro }}</span>
+  {%- endif %}
+  {%- if c.forma %}<span class="carta__forma carta__forma--{{ c.forma }}"></span>{% endif -%}
+</span>
+{%- endmacro %}
+
+{% macro verso(tamanho="g") -%}
+<span class="carta carta--verso carta--{{ tamanho }}" aria-hidden="true"><span class="carta__logo">D</span></span>
+{%- endmacro %}
+
+{% macro icone(nome, tamanho=18) -%}
+<svg width="{{ tamanho }}" height="{{ tamanho }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+{%- if nome == "mais" %}<line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line>
+{%- elif nome == "play" %}<polygon points="6 3 20 12 6 21 6 3" fill="currentColor"></polygon>
+{%- elif nome == "robo" %}<rect x="4" y="8" width="16" height="12" rx="2"></rect><line x1="12" y1="4" x2="12" y2="8"></line><line x1="9" y1="13" x2="9" y2="14"></line><line x1="15" y1="13" x2="15" y2="14"></line>
+{%- elif nome == "alerta" %}<circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line>
+{%- elif nome == "repetir" %}<polyline points="1 4 1 10 7 10"></polyline><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>
+{%- elif nome == "sentido" %}<polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
+{%- endif %}</svg>
+{%- endmacro %}
+
+{% macro avatar(iniciais, cor, grande=false) -%}
+<span class="avatar{% if grande %} avatar--g{% endif %}" style="background: {{ cor }}" aria-hidden="true">{{ iniciais }}</span>
+{%- endmacro %}

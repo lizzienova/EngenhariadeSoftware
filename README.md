@@ -1,0 +1,132 @@
+# Duno
+
+Trabalho 2 de Engenharia de Software: uma aplicação web em **Flask** para
+jogar **Duno**, uma variação de jogo de cartas por turnos, construída com
+**Clean Architecture**, princípios **SOLID** e testes unitários com **pytest**.
+
+> As regras específicas do Duno ainda serão definidas. Por enquanto o jogo
+> usa a mecânica-base (mesma cor, mesmo número/ação ou curinga) e as regras
+> ficam isoladas em `domain/regras.py`, prontas para serem trocadas.
+
+![Mesa de jogo](docs/telas/04-mesa-de-jogo.png)
+
+## Como rodar
+
+```bash
+python -m venv .venv
+# Windows: .venv\Scripts\activate    Linux/macOS: source .venv/bin/activate
+pip install -r requirements.txt
+
+python -m app.main          # abre em http://127.0.0.1:5000
+```
+
+Para jogar sozinho, crie uma sala e use **Adicionar jogador robô**. Para jogar
+com outras pessoas, cada uma entra com seu apelido em outro navegador (ou
+numa janela anônima) e usa o código da sala.
+
+```bash
+pytest                      # testes
+pytest --cov=domain --cov=use_cases
+flake8                      # PEP-8
+python scripts/gerar_capturas.py   # regenera as imagens de docs/telas
+```
+
+## Histórias de usuário
+
+| #   | História | Caso de uso | Tela |
+| --- | -------- | ----------- | ---- |
+| HU1 | Como jogador, quero entrar com um apelido para ser identificado nas partidas. | `EntrarJogador` | 1 |
+| HU2 | Como jogador, quero criar uma sala ou entrar por código para jogar com a turma. | `CriarPartida`, `EntrarNaPartida`, `SairDaPartida` | 2, 3 |
+| HU3 | Como anfitrião, quero iniciar a partida para que as cartas sejam embaralhadas e distribuídas. | `IniciarPartida`, `AdicionarRobo` | 3 |
+| HU4 | Como jogador, quero jogar uma carta válida ou comprar do monte na minha vez. | `JogarCarta`, `ComprarCarta`, `ExecutarJogadasDosRobos` | 4, 5 |
+| HU5 | Como jogador, quero avisar "Duno!" quando ficar com uma carta. | `AvisarDuno` | 4 |
+| HU6 | Como jogador, quero ver o resultado e meu histórico de partidas. | `ConsultarHistorico`, `ObterPartida` | 6, 7 |
+
+**Entidades:** `Jogador`, `Partida` (agregado com `Participante` e `Lance`) e
+`Carta` (com `Cor`, `TipoCarta` e o baralho de 108 cartas).
+
+## Projeto de telas
+
+As imagens ficam em [`docs/telas/`](docs/telas/). Elas são geradas a partir da
+própria aplicação, com dados de exemplo, por `scripts/gerar_capturas.py`.
+
+| | |
+| --- | --- |
+| ![Entrar](docs/telas/01-entrar.png) | ![Partidas](docs/telas/02-partidas.png) |
+| ![Sala de espera](docs/telas/03-sala-de-espera.png) | ![Mesa](docs/telas/04-mesa-de-jogo.png) |
+| ![Escolher cor](docs/telas/05-escolher-cor.png) | ![Fim da partida](docs/telas/06-fim-da-partida.png) |
+| ![Histórico](docs/telas/07-historico.png) | |
+
+## Arquitetura
+
+```
+domain/        Entidades e regras puras (não importa Flask nem SQLite)
+use_cases/     Um caso de uso por arquivo + portas (interfaces) em portas.py
+infra/         SQLite (repositórios, esquema) e serviços com aleatoriedade
+app/           Flask: rotas (controllers), presenters, templates e CSS
+  container.py Composition root: único lugar que liga portas a implementações
+tests/
+  domain/      Regras do jogo
+  use_cases/   Casos de uso com repositórios em memória (tests/fakes.py)
+  infra/       Integração: SQLite e rotas
+```
+
+A regra de dependência aponta sempre para dentro:
+
+```
+app (Flask)  ─┐
+              ├──►  use_cases  ──►  domain
+infra (SQLite)┘         ▲
+     └── implementa as portas de use_cases/portas.py
+```
+
+- **Entidades** (`domain/`): `Partida` concentra as regras (vez, efeitos das
+  cartas, aviso de Duno!, vitória, reposição do monte). Erros de regra são
+  exceções de domínio com mensagens prontas para o jogador.
+- **Casos de uso** (`use_cases/`): carregam a entidade pela porta, chamam um
+  método dela e salvam o resultado. Não sabem que existe HTTP ou SQL.
+- **Interface adapters** (`app/routes`, `app/presenters`): as rotas traduzem
+  o HTTP em chamadas de caso de uso. Os presenters convertem entidades em
+  modelos de tela, então o template não decide nada sobre o jogo.
+- **Frameworks & drivers** (`infra/`, Flask, SQLite): a partida é guardada
+  como JSON numa linha da tabela `partidas`, com colunas extras só para as
+  consultas do lobby e do histórico.
+
+## SOLID no código
+
+| Princípio | Onde |
+| --------- | ---- |
+| **S** — Responsabilidade única | Um caso de uso por classe (`JogarCarta`, `ComprarCarta`…). Presenters só formatam. O serializador só converte JSON. Os repositórios só persistem. |
+| **O** — Aberto/fechado | `Regras` (`domain/regras.py`) é uma estratégia: as regras do Duno entram como nova subclasse, sem mexer em `Partida`. O mesmo vale para `EstrategiaRobo`. |
+| **L** — Substituição de Liskov | `RepositorioPartidasSQLite` e `RepositorioPartidasEmMemoria` são intercambiáveis: os mesmos casos de uso rodam com qualquer um, em produção e nos testes. |
+| **I** — Segregação de interfaces | Portas pequenas e separadas: `RepositorioJogadores`, `RepositorioPartidas`, `GeradorCodigo`, `Embaralhador`. Um caso de uso recebe só as portas que usa. |
+| **D** — Inversão de dependência | Casos de uso e entidades dependem de abstrações (`use_cases/portas.py`, `Embaralhador`). As implementações concretas só são escolhidas em `app/container.py`. |
+
+## Testes
+
+- `tests/use_cases/`: a lógica de negócio é testada **isolada da
+  infraestrutura**, com repositórios em memória e um embaralhador
+  determinístico (`tests/fakes.py`).
+- `tests/domain/`: as regras do jogo (efeitos, Duno!, vitória, baralho).
+- `tests/infra/`: um teste de integração do SQLite e outro das rotas, que
+  confirmam que as peças encaixam.
+
+97 testes, com 98% de cobertura em `domain/` e `use_cases/`. O estilo é
+verificado com `flake8` (PEP-8, até 79 colunas).
+
+## Uso de IA
+
+Usamos o Claude (Anthropic), um assistente de IA, como par de programação.
+A estratégia foi:
+
+1. **Projeto de telas antes do código.** As 7 telas foram desenhadas primeiro
+   como protótipo clicável, já ligadas às histórias de usuário. O protótipo
+   serviu de especificação para os templates.
+2. **Arquitetura definida antes da implementação.** Combinamos as camadas, as
+   portas e onde fica cada regra. Só depois a IA gerou o código, camada por
+   camada (domínio → casos de uso → infra → Flask).
+3. **Verificação, não confiança.** Todo o código gerado passou por `pytest`,
+   `flake8` e por um teste que joga partidas completas contra robôs pelas
+   rotas HTTP. As telas foram conferidas pelas capturas.
+4. **Decisões de regra ficam com o grupo.** O que depende das regras do Duno
+   está isolado em `domain/regras.py` e marcado como `[A DEFINIR]` nas telas.

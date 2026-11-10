@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% from "_macros.html" import avatar, icone %}
+{% block titulo %}{{ tela.nome }}{% endblock %}
+{% block cabeca %}<meta http-equiv="refresh" content="5">{% endblock %}
+{% block classe_conteudo %}conteudo--estreito{% endblock %}
+{% block conteudo %}
+<nav class="trilha" aria-label="Caminho">
+  <a href="{{ url_for('lobby.index') }}">Partidas</a><span aria-hidden="true">/</span><span>{{ tela.nome }}</span>
+</nav>
+
+<div class="cabecalho-pagina" style="align-items: center;">
+  <div class="pilha">
+    <h1 class="titulo-pagina">{{ tela.nome }}</h1>
+    <p class="subtitulo">
+      Aguardando jogadores · {{ tela.jogadores|length }} de {{ tela.max_jogadores }} vagas ocupadas
+      {% if tela.privada %}· sala privada{% endif %}
+    </p>
+  </div>
+  <div class="caixa-codigo">
+    <span class="caixa-codigo__rotulo">Código</span>
+    <span class="caixa-codigo__valor">{{ tela.codigo }}</span>
+  </div>
+</div>
+
+<div class="colunas">
+  <section class="colunas__principal painel">
+    <h2 class="painel__titulo">Jogadores</h2>
+    <ul class="lista-simples">
+      {% for j in tela.jogadores %}
+      <li class="jogador-linha">
+        {{ avatar(j.iniciais, j.cor_avatar, grande=true) }}
+        <div class="jogador-linha__nome">
+          <span>{{ j.apelido }}{% if j.voce %} (você){% endif %}</span>
+          <span>{% if j.anfitriao %}Anfitrião{% elif j.robo %}Jogador robô{% else %}Na sala{% endif %}</span>
+        </div>
+        {% if j.robo %}<span class="selo selo--neutro">Robô</span>{% else %}<span class="selo selo--ok">Pronto</span>{% endif %}
+      </li>
+      {% endfor %}
+      {% for _ in range(tela.vagas_livres) %}
+      <li class="jogador-linha">
+        <span class="vaga" aria-hidden="true"></span>
+        <span class="subtitulo" style="flex: 1;">Vaga livre: compartilhe o código {{ tela.codigo }}</span>
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+
+  <aside class="colunas__lateral pilha" style="gap: 16px;">
+    <section class="painel">
+      <div class="painel__corpo">
+        <h2 style="font-size: 16px; letter-spacing: 0;">Regras desta partida</h2>
+        <dl class="regras">
+          <dt>Cartas iniciais</dt><dd>{{ tela.cartas_iniciais }}</dd>
+          <dt>Esqueceu de avisar "Duno!"</dt><dd>+{{ tela.penalidade_sem_duno }} cartas</dd>
+          <dt>Ao comprar do monte</dt><dd>Passa a vez</dd>
+          <dt>Regra especial do Duno</dt><dd>[A DEFINIR]</dd>
+        </dl>
+      </div>
+    </section>
+
+    <div class="acoes-sala">
+      {% if tela.sou_anfitriao %}
+      <form method="post" action="{{ url_for('partida.iniciar', partida_id=tela.id) }}">
+        <button class="btn btn--primario btn--bloco btn--g" type="submit"{% if not tela.pode_iniciar %} disabled{% endif %}>{{ icone("play") }} Iniciar partida</button>
+      </form>
+      <p class="nota-centro">Mínimo de {{ tela.min_jogadores }} jogadores para começar.</p>
+      {% if tela.pode_adicionar_robo %}
+      <form method="post" action="{{ url_for('partida.adicionar_robo', partida_id=tela.id) }}">
+        <button class="btn btn--contorno btn--bloco" type="submit">{{ icone("robo") }} Adicionar jogador robô</button>
+      </form>
+      {% endif %}
+      {% elif tela.participo %}
+      <p class="nota-centro">Aguardando o anfitrião iniciar a partida…</p>
+      {% else %}
+      <form method="post" action="{{ url_for('partida.entrar', partida_id=tela.id) }}">
+        <button class="btn btn--primario btn--bloco btn--g" type="submit">Entrar na sala</button>
+      </form>
+      {% endif %}
+      {% if tela.participo %}
+      <form method="post" action="{{ url_for('partida.sair', partida_id=tela.id) }}">
+        <button class="btn btn--perigo btn--bloco" type="submit">Sair da sala</button>
+      </form>
+      {% endif %}
+    </div>
+  </aside>
+</div>
+{% endblock %}

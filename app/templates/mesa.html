@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% from "_macros.html" import avatar, carta, icone, verso %}
+{% block titulo %}Mesa · {{ mesa.nome }}{% endblock %}
+{% block cabeca %}{% if not mesa.minha_vez %}<meta http-equiv="refresh" content="3">{% endif %}{% endblock %}
+{% block classe_corpo %}corpo-mesa{% endblock %}
+{% block corpo %}
+{% set erros = get_flashed_messages(category_filter=["erro"]) %}
+<div class="mesa">
+  <header class="mesa-topo">
+    <div class="mesa-topo__info">
+      <span class="marca__logo" aria-hidden="true">D</span>
+      <strong>{{ mesa.nome }}</strong>
+      <span class="mesa-topo__codigo">{{ mesa.codigo }} · turno {{ mesa.turno }}</span>
+    </div>
+    <a href="{{ url_for('lobby.index') }}" style="font-weight: 600; text-decoration: none; padding: 12px;">Voltar às partidas</a>
+  </header>
+
+  <div class="mesa-corpo">
+    <main class="mesa-principal">
+      <section class="oponentes" aria-label="Oponentes">
+        {% for o in mesa.oponentes %}
+        <div class="oponente{% if o.destaque %} oponente--destaque{% endif %}">
+          {{ avatar(o.iniciais, o.cor_avatar) }}
+          <div class="oponente__nome">
+            <span>{{ o.apelido }}</span>
+            <span class="oponente__situacao">{{ o.situacao }}</span>
+          </div>
+          <div class="oponente__cartas" aria-label="{{ o.cartas }} cartas">
+            <span class="verso-mini" aria-hidden="true"></span>{{ o.cartas }}
+          </div>
+        </div>
+        {% endfor %}
+      </section>
+
+      <section class="tabuleiro" aria-label="Mesa">
+        <div class="monte-pilha">
+          <div class="monte-pilha__cartas pilha-monte">{{ verso() }}{{ verso() }}{{ verso() }}</div>
+          <span class="legenda-mesa">Monte · {{ mesa.monte }} cartas</span>
+        </div>
+        <div class="monte-pilha">
+          <div class="monte-pilha__cartas">
+            {% if mesa.cor_embaixo %}<span class="carta carta--g carta--{{ mesa.cor_embaixo }} descarte__baixo" aria-hidden="true"></span>{% endif %}
+            {{ carta(mesa.topo, "g", "descarte__topo") }}
+          </div>
+          <span class="legenda-mesa">Descarte: {{ mesa.topo.nome }}</span>
+        </div>
+        <dl class="info-mesa">
+          <div><dt>Cor atual</dt><dd><span class="ponto-cor ponto-cor--{{ mesa.cor_atual }}" aria-hidden="true"></span>{{ mesa.cor_atual_nome }}</dd></div>
+          <div><dt>Sentido</dt><dd>{{ icone("sentido", 20) }}{{ mesa.sentido }}</dd></div>
+          <div><dt>Vez de</dt><dd>{{ mesa.vez_de }}</dd></div>
+        </dl>
+      </section>
+
+      <div class="faixa{% if erros %} faixa--erro{% endif %}" role="status">
+        {{ erros[0] if erros else mesa.mensagem }}
+      </div>
+
+      <form method="post" action="{{ url_for('partida.jogar', partida_id=mesa.partida_id) }}" aria-label="Sua mão">
+        <div class="mao-cabecalho">
+          <h2>Sua mão · {{ mesa.mao|length }} {{ "carta" if mesa.mao|length == 1 else "cartas" }}</h2>
+          <div class="mao-acoes">
+            <button class="btn btn--vazado" type="submit" formaction="{{ url_for('partida.comprar', partida_id=mesa.partida_id) }}"{% if not mesa.minha_vez %} disabled{% endif %}>Comprar carta</button>
+            <button class="btn btn--claro" type="submit"{% if not mesa.minha_vez %} disabled{% endif %}>Jogar carta</button>
+            <button class="btn btn--duno" type="submit" formaction="{{ url_for('partida.avisar_duno', partida_id=mesa.partida_id) }}">Duno!</button>
+          </div>
+        </div>
+        <div class="mao">
+          {% for c in mesa.mao %}
+          <label class="escolha-carta escolha-carta--{{ 'jogavel' if c.jogavel else 'bloqueada' }}">
+            <input type="radio" name="carta_id" value="{{ c.id }}"{% if not c.jogavel %} disabled{% endif %}>
+            {{ carta(c) }}
+            <span class="sr-only">{{ c.nome }}{{ ", jogável" if c.jogavel else ", não jogável" }}</span>
+          </label>
+          {% endfor %}
+        </div>
+      </form>
+    </main>
+
+    <aside class="lances">
+      <h2>Jogadas</h2>
+      <ol>
+        {% for lance in mesa.lances %}
+        <li><span>{{ lance.texto }}</span><span>t{{ lance.turno }}</span></li>
+        {% endfor %}
+      </ol>
+    </aside>
+  </div>
+</div>
+{% endblock %}

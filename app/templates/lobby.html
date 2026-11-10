@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icone %}
+{% block titulo %}Partidas{% endblock %}
+{% block conteudo %}
+<div class="colunas">
+  <section class="colunas__principal pilha" style="gap: 20px;">
+    <div class="cabecalho-pagina">
+      <div class="pilha">
+        <h1 class="titulo-pagina">Partidas abertas</h1>
+        <p class="subtitulo">Salas aguardando jogadores. Entre em uma ou crie a sua.</p>
+      </div>
+      <form class="form-codigo" method="post" action="{{ url_for('lobby.entrar_por_codigo') }}">
+        <div class="campo" style="gap: 6px;">
+          <label for="codigo" style="font-size: 12px;">Código da sala</label>
+          <input id="codigo" name="codigo" type="text" placeholder="K7Q2" maxlength="8" required>
+        </div>
+        <button class="btn btn--contorno" type="submit">Entrar</button>
+      </form>
+    </div>
+
+    {% if tela.minhas %}
+    <section class="painel">
+      <h2 class="painel__titulo">Suas partidas ativas</h2>
+      <ul class="lista-simples">
+        {% for sala in tela.minhas %}
+        <li>
+          <div class="pilha" style="flex: 1; gap: 0;">
+            <strong>{{ sala.nome }}</strong>
+            <span class="subtitulo">{{ sala.situacao }} · {{ sala.jogadores }} jogadores</span>
+          </div>
+          <a class="btn btn--primario" href="{{ url_for('partida.ver', partida_id=sala.id) }}">Voltar</a>
+        </li>
+        {% endfor %}
+      </ul>
+    </section>
+    {% endif %}
+
+    {% if tela.abertas %}
+    <div class="grade-salas">
+      {% for sala in tela.abertas %}
+      <article class="sala-card">
+        <div class="sala-card__topo">
+          <div class="pilha" style="min-width: 0;">
+            <h2 class="sala-card__nome">{{ sala.nome }}</h2>
+            <span class="subtitulo">Anfitrião: {{ sala.anfitriao }}</span>
+          </div>
+          <span class="selo selo--neutro codigo">{{ sala.codigo }}</span>
+        </div>
+        <div class="ocupacao">
+          <div class="ocupacao__linha"><span>Jogadores</span><strong>{{ sala.jogadores }}/{{ sala.max_jogadores }}</strong></div>
+          <div class="barra"><div class="barra__preenchimento" style="width: {{ sala.ocupacao }}%"></div></div>
+        </div>
+        <form method="post" action="{{ url_for('partida.entrar', partida_id=sala.id) }}">
+          <button class="btn btn--primario btn--bloco" type="submit">Entrar na sala</button>
+        </form>
+      </article>
+      {% endfor %}
+    </div>
+    {% else %}
+    <p class="vazio">Nenhuma sala pública aberta agora. Crie a sua ao lado.</p>
+    {% endif %}
+    <p class="subtitulo">Salas cheias, privadas ou em andamento não aparecem aqui.</p>
+  </section>
+
+  <aside class="colunas__lateral painel">
+    <form class="painel__corpo" method="post" action="{{ url_for('lobby.criar') }}" style="gap: 20px; padding: 24px;">
+      <div class="pilha">
+        <h2 style="font-size: 20px;">Nova partida</h2>
+        <p class="subtitulo">Você será o anfitrião da sala.</p>
+      </div>
+      <div class="campo">
+        <label for="nome">Nome da sala</label>
+        <input id="nome" name="nome" type="text" value="Duno da turma" maxlength="40" required>
+      </div>
+      <div class="campo">
+        <label for="max_jogadores">Máximo de jogadores</label>
+        <select id="max_jogadores" name="max_jogadores">
+          {% for n in tela.opcoes_max %}
+          <option value="{{ n }}"{% if n == 4 %} selected{% endif %}>{{ n }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <label class="caixa-marcar">
+        <input type="checkbox" name="privada" value="1">
+        Sala privada (só entra quem tiver o código)
+      </label>
+      <button class="btn btn--primario btn--bloco" type="submit">{{ icone("mais") }} Criar sala</button>
+    </form>
+  </aside>
+</div>
+{% endblock %}

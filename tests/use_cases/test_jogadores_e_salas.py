@@ -1,0 +1,153 @@
+"""HU1, HU2 e HU3: entrar, criar/entrar em sala, robôs e iniciar."""
+
+import pytest
+
+from domain.excecoes import ErroDominio, EstadoInvalido
+from domain.jogador import Jogador
+from domain.partida import StatusPartida
+from tests.fakes import GeradorCodigoFixo
+from use_cases.adicionar_robo import AdicionarRobo
+from use_cases.criar_partida import CriarPartida
+from use_cases.entrar_jogador import EntrarJogador
+from use_cases.entrar_na_partida import EntrarNaPartida, SairDaPartida
+from use_cases.excecoes import NaoEncontrado
+from use_cases.iniciar_partida import IniciarPartida
+
+
+@pytest.fixture
+def ana(jogadores):
+    return jogadores.salvar(Jogador("ana"))
+
+
+@pytest.fixture
+def bia(jogadores):
+    return jogadores.salvar(Jogador("bia"))
+
+
+@pytest.fixture
+def criar(partidas, jogadores, gerador_codigo):
+    return CriarPartida(partidas, jogadores, gerador_codigo)
+
+
+class TestEntrarJogador:
+    def test_cria_jogador_novo(self, jogadores):
+        jogador = EntrarJogador(jogadores).executar("bia_cartas")
+        assert jogador.id is not None
+        assert jogadores.buscar_por_apelido("bia_cartas") == jogador
+
+    def test_reaproveita_jogador_existente(self, jogadores, ana):
+        jogador = EntrarJogador(jogadores).executar("ANA")
+        assert jogador.id == ana.id
+
+    def test_apelido_invalido_nao_e_salvo(self, jogadores):
+        with pytest.raises(ErroDominio):
+            EntrarJogador(jogadores).executar("a b")
+        assert jogadores.buscar_por_apelido("a b") is None
+
+    def test_apelido_de_robo_e_reservado(self, jogadores):
+        jogadores.salvar(Jogador("robo_1", robo=True))
+        with pytest.raises(ErroDominio, match="robôs"):
+            EntrarJogador(jogadores).executar("robo_1")
+
+
+class TestCriarPartida:
+    def test_anfitriao_entra_na_sala_criada(self, criar, partidas, ana):
+        partida = criar.executar(ana.id, "Duno da turma", 4)
+        salva = partidas.buscar_por_id(partida.id)
+        assert salva.codigo == "K7Q2"
+        assert salva.anfitriao_id == ana.id
+        assert salva.tem_jogador(ana.id)
+        assert salva.status is StatusPartida.AGUARDANDO
+
+    def test_jogador_inexistente(self, criar):
+        with pytest.raises(NaoEncontrado):
+            criar.executar(999, "Sala")
+
+    def test_codigo_repetido_gera_outro(self, partidas, jogadores, ana):
+        gerador = GeradorCodigoFixo("AAAA", "AAAA", "BBBB")
+        criar = CriarPartida(partidas, jogadores, gerador)
+        criar.executar(ana.id, "Primeira")
+        segunda = criar.executar(ana.id, "Segunda")
+        assert segunda.codigo == "BBBB"
+
+
+class TestEntrarESairDaSala:
+    def test_entrar_pelo_codigo_ignora_maiusculas(
+        self, criar, partidas, jogadores, ana, bia
+    ):
+        partida = criar.executar(ana.id, "Sala")
+        EntrarNaPartida(partidas, jogadores).executar(bia.id, codigo="k7q2 ")
+        assert partidas.buscar_por_id(partida.id).tem_jogador(bia.id)
+
+    def test_codigo_inexistente(self, partidas, jogadores, bia):
+        with pytest.raises(NaoEncontrado, match="ZZZZ"):
+            EntrarNaPartida(partidas, jogadores).executar(
+                bia.id, codigo="ZZZZ"
+            )
+
+    def test_sala_cheia(self, criar, partidas, jogadores, ana, bia):
+        partida = criar.executar(ana.id, "Dupla", max_jogadores=2)
+        entrar = EntrarNaPartida(partidas, jogadores)
+        entrar.executar(bia.id, partida_id=partida.id)
+        carol = jogadores.salvar(Jogador("carol"))
+        with pytest.raises(EstadoInvalido, match="cheia"):
+            entrar.executar(carol.id, partida_id=partida.id)
+
+    def test_sair_da_sala(self, criar, partidas, jogadores, ana, bia):
+        partida = criar.executar(ana.id, "Sala")
+        EntrarNaPartida(partidas, jogadores).executar(
+            bia.id, partida_id=partida.id
+        )
+        SairDaPartida(partidas).executar(ana.id, partida.id)
+        salva = partidas.buscar_por_id(partida.id)
+        assert not salva.tem_jogador(ana.id)
+        assert salva.anfitriao_id == bia.id
+
+
+class TestAdicionarRobo:
+    def test_anfitriao_adiciona_robos_diferentes(
+        self, criar, partidas, jogadores, ana
+    ):
+        partida = criar.executar(ana.id, "Sala")
+        adicionar = AdicionarRobo(partidas, jogadores)
+        adicionar.executar(ana.id, partida.id)
+        adicionar.executar(ana.id, partida.id)
+        apelidos = [
+            p.apelido for p in partidas.buscar_por_id(partida.id).participantes
+        ]
+        assert apelidos == ["ana", "robo_1", "robo_2"]
+
+    def test_so_o_anfitriao_adiciona(
+        self, criar, partidas, jogadores, ana, bia
+    ):
+        partida = criar.executar(ana.id, "Sala")
+        with pytest.raises(EstadoInvalido, match="anfitrião"):
+            AdicionarRobo(partidas, jogadores).executar(bia.id, partida.id)
+
+
+class TestIniciarPartida:
+    def test_inicia_e_persiste(
+        self, criar, partidas, jogadores, embaralhador, ana, bia
+    ):
+        partida = criar.executar(ana.id, "Sala")
+        EntrarNaPartida(partidas, jogadores).executar(
+            bia.id, partida_id=partida.id
+        )
+        IniciarPartida(partidas, embaralhador).executar(ana.id, partida.id)
+        salva = partidas.buscar_por_id(partida.id)
+        assert salva.status is StatusPartida.EM_ANDAMENTO
+        assert all(len(p.mao) == 7 for p in salva.participantes)
+        assert embaralhador.chamadas == 1
+
+    def test_falha_nao_altera_o_que_esta_salvo(
+        self, criar, partidas, embaralhador, ana
+    ):
+        partida = criar.executar(ana.id, "Sala")
+        with pytest.raises(EstadoInvalido):
+            IniciarPartida(partidas, embaralhador).executar(ana.id, partida.id)
+        salva = partidas.buscar_por_id(partida.id)
+        assert salva.status is StatusPartida.AGUARDANDO
+
+    def test_partida_inexistente(self, partidas, embaralhador):
+        with pytest.raises(NaoEncontrado):
+            IniciarPartida(partidas, embaralhador).executar(1, 42)

@@ -1,0 +1,79 @@
+"""Composition root: o único lugar que conhece as classes concretas.
+
+Aqui as portas recebem suas implementações (SQLite, random) e cada
+caso de uso é montado com as dependências de que precisa (DIP).
+"""
+
+from dataclasses import dataclass
+from typing import Optional
+
+from domain.baralho import Embaralhador
+from domain.robo import EstrategiaRoboSimples
+from infra.db.database import BancoDeDados
+from infra.repositories.repositorio_jogadores_sqlite import (
+    RepositorioJogadoresSQLite,
+)
+from infra.repositories.repositorio_partidas_sqlite import (
+    RepositorioPartidasSQLite,
+)
+from infra.servicos import EmbaralhadorAleatorio, GeradorCodigoAleatorio
+from use_cases.adicionar_robo import AdicionarRobo
+from use_cases.avisar_duno import AvisarDuno
+from use_cases.comprar_carta import ComprarCarta
+from use_cases.consultar_historico import ConsultarHistorico
+from use_cases.consultar_partidas import ConsultarLobby, ObterPartida
+from use_cases.criar_partida import CriarPartida
+from use_cases.entrar_jogador import EntrarJogador
+from use_cases.entrar_na_partida import EntrarNaPartida, SairDaPartida
+from use_cases.executar_jogadas_dos_robos import ExecutarJogadasDosRobos
+from use_cases.iniciar_partida import IniciarPartida
+from use_cases.jogar_carta import JogarCarta
+from use_cases.portas import GeradorCodigo
+
+
+@dataclass(frozen=True)
+class CasosDeUso:
+    entrar_jogador: EntrarJogador
+    criar_partida: CriarPartida
+    entrar_na_partida: EntrarNaPartida
+    sair_da_partida: SairDaPartida
+    adicionar_robo: AdicionarRobo
+    iniciar_partida: IniciarPartida
+    jogar_carta: JogarCarta
+    comprar_carta: ComprarCarta
+    avisar_duno: AvisarDuno
+    executar_jogadas_dos_robos: ExecutarJogadasDosRobos
+    consultar_lobby: ConsultarLobby
+    obter_partida: ObterPartida
+    consultar_historico: ConsultarHistorico
+
+
+def montar_casos_de_uso(
+    caminho_banco: str,
+    embaralhador: Optional[Embaralhador] = None,
+    gerador_codigo: Optional[GeradorCodigo] = None,
+) -> CasosDeUso:
+    banco = BancoDeDados(caminho_banco)
+    banco.criar_tabelas()
+    jogadores = RepositorioJogadoresSQLite(banco)
+    partidas = RepositorioPartidasSQLite(banco)
+    embaralhador = embaralhador or EmbaralhadorAleatorio()
+    gerador_codigo = gerador_codigo or GeradorCodigoAleatorio()
+
+    return CasosDeUso(
+        entrar_jogador=EntrarJogador(jogadores),
+        criar_partida=CriarPartida(partidas, jogadores, gerador_codigo),
+        entrar_na_partida=EntrarNaPartida(partidas, jogadores),
+        sair_da_partida=SairDaPartida(partidas),
+        adicionar_robo=AdicionarRobo(partidas, jogadores),
+        iniciar_partida=IniciarPartida(partidas, embaralhador),
+        jogar_carta=JogarCarta(partidas, embaralhador),
+        comprar_carta=ComprarCarta(partidas, embaralhador),
+        avisar_duno=AvisarDuno(partidas),
+        executar_jogadas_dos_robos=ExecutarJogadasDosRobos(
+            partidas, embaralhador, EstrategiaRoboSimples()
+        ),
+        consultar_lobby=ConsultarLobby(partidas),
+        obter_partida=ObterPartida(partidas),
+        consultar_historico=ConsultarHistorico(partidas, jogadores),
+    )

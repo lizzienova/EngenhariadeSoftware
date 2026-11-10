@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block titulo %}Histórico{% endblock %}
+{% block conteudo %}
+<div class="pilha">
+  <h1 class="titulo-pagina">Seu histórico</h1>
+  <p class="subtitulo">Partidas finalizadas de {{ jogador_atual.apelido }}.</p>
+</div>
+
+<div class="indicadores">
+  <div class="indicador"><span>Partidas jogadas</span><span>{{ historico.jogadas }}</span></div>
+  <div class="indicador"><span>Vitórias</span><span>{{ historico.vitorias }}</span></div>
+  <div class="indicador"><span>Taxa de vitória</span><span>{{ historico.taxa_vitoria }}%</span></div>
+  <div class="indicador"><span>Posição no ranking</span><span>{{ historico.posicao_no_ranking ~ "º" if historico.posicao_no_ranking else "—" }}</span></div>
+</div>
+
+<div class="colunas">
+  <section class="colunas__principal painel">
+    <div class="painel__titulo">
+      <h2 style="font-size: 16px; letter-spacing: 0;">Partidas</h2>
+      <nav class="filtros" aria-label="Filtrar resultado">
+        {% for valor, rotulo in [("todas", "Todas"), ("vitorias", "Vitórias"), ("derrotas", "Derrotas")] %}
+        <a href="{{ url_for('historico.index', filtro=valor) }}" class="{{ 'ativo' if filtro == valor }}"{% if filtro == valor %} aria-current="page"{% endif %}>{{ rotulo }}</a>
+        {% endfor %}
+      </nav>
+    </div>
+    {% if historico.partidas %}
+    <div class="rolagem">
+      <table class="tabela">
+        <thead>
+          <tr><th scope="col">Data</th><th scope="col">Sala</th><th scope="col">Jogadores</th><th scope="col">Vencedor</th><th scope="col" class="num">Duração</th><th scope="col">Resultado</th></tr>
+        </thead>
+        <tbody>
+          {% for p in historico.partidas %}
+          <tr>
+            <td class="codigo" style="font-size: 13px; color: var(--texto-2);">{{ p.data.strftime("%d/%m %H:%M") }}</td>
+            <td><strong>{{ p.nome }}</strong></td>
+            <td>{{ p.jogadores }}</td>
+            <td>{{ p.vencedor }}</td>
+            <td class="num">{{ p.duracao_min ~ " min" if p.duracao_min else "—" }}</td>
+            <td>{% if p.venceu %}<span class="selo selo--ok">Vitória</span>{% else %}<span class="selo selo--neutro">{{ p.posicao }}º lugar</span>{% endif %}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <p class="vazio" style="margin: 24px;">Nenhuma partida por aqui ainda.</p>
+    {% endif %}
+  </section>
+
+  <aside class="colunas__lateral painel">
+    <h2 class="painel__titulo">Ranking geral</h2>
+    {% if historico.ranking %}
+    <ol class="lista-simples ranking">
+      {% for apelido, vitorias in historico.ranking %}
+      <li class="{{ 'eu' if apelido == jogador_atual.apelido }}">
+        <span class="ranking__pos">{{ loop.index }}</span>
+        <span class="ranking__nome">{{ apelido }}{% if apelido == jogador_atual.apelido %} (você){% endif %}</span>
+        <span class="ranking__qtd">{{ vitorias }} {{ "vitória" if vitorias == 1 else "vitórias" }}</span>
+      </li>
+      {% endfor %}
+    </ol>
+    {% else %}
+    <p class="subtitulo" style="padding: 20px 24px;">Ainda não há partidas finalizadas.</p>
+    {% endif %}
+  </aside>
+</div>
+{% endblock %}

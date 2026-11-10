@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% from "_macros.html" import carta %}
+{% block titulo %}Escolher cor{% endblock %}
+{% block classe_corpo %}corpo-mesa{% endblock %}
+{% block corpo %}
+<div class="fundo-modal">
+  <section class="modal" role="dialog" aria-modal="true" aria-labelledby="titulo-cor">
+    <div class="modal__topo">
+      {{ carta(tela.carta, "p") }}
+      <div class="pilha">
+        <h1 id="titulo-cor" style="font-size: 22px;">Escolha a próxima cor</h1>
+        <p class="subtitulo">Você está jogando um {{ tela.carta.nome|lower }}. O próximo jogador deve seguir a cor escolhida.</p>
+      </div>
+    </div>
+    {% include "_avisos.html" %}
+    <form method="post" action="{{ url_for('partida.jogar', partida_id=tela.partida_id) }}" class="pilha" style="gap: 22px;">
+      <input type="hidden" name="carta_id" value="{{ tela.carta.id }}">
+      <fieldset>
+        <legend class="sr-only">Cor do curinga</legend>
+        <div class="opcoes-cor">
+          {% for o in tela.opcoes %}
+          <label class="opcao-cor">
+            <input type="radio" name="cor" value="{{ o.valor }}"{% if o.sugerida %} checked{% endif %}>
+            <span class="opcao-cor__caixa">
+              <span class="amostra amostra--{{ o.valor }}"><span class="carta__forma carta__forma--{{ o.forma }}"></span></span>
+              {{ o.nome }}
+              <span class="opcao-cor__qtd">{{ o.quantidade }} na mão</span>
+            </span>
+          </label>
+          {% endfor %}
+        </div>
+      </fieldset>
+      <div class="modal__acoes">
+        <a class="btn btn--fantasma" href="{{ url_for('partida.ver', partida_id=tela.partida_id) }}">Cancelar</a>
+        <button class="btn btn--primario" type="submit">Confirmar cor</button>
+      </div>
+    </form>
+  </section>
+</div>
+{% endblock %}

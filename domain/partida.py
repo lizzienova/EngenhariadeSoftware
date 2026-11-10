@@ -1,0 +1,353 @@
+"""Entidade Partida: o agregado que concentra as regras de uma rodada."""
+
+from dataclasses import dataclass, field
+from datetime import datetime
+from enum import Enum
+from typing import List, Optional, Set
+
+from domain.baralho import Embaralhador, criar_baralho
+from domain.carta import Carta, Cor, TipoCarta
+from domain.excecoes import EstadoInvalido, ForaDaVez, JogadaInvalida
+from domain.jogador import Jogador, iniciais_de
+from domain.regras import Regras, RegrasClassicas
+
+
+class StatusPartida(str, Enum):
+    AGUARDANDO = "aguardando"
+    EM_ANDAMENTO = "em_andamento"
+    FINALIZADA = "finalizada"
+
+
+@dataclass
+class Participante:
+    jogador_id: int
+    apelido: str
+    robo: bool = False
+    mao: List[Carta] = field(default_factory=list)
+    avisou_duno: bool = False
+
+    @property
+    def iniciais(self) -> str:
+        return iniciais_de(self.apelido)
+
+    def carta(self, carta_id: int) -> Carta:
+        for carta in self.mao:
+            if carta.id == carta_id:
+                return carta
+        raise JogadaInvalida("Essa carta não está na sua mão.")
+
+
+@dataclass(frozen=True)
+class Lance:
+    """Uma linha do registro de jogadas."""
+
+    turno: int
+    texto: str
+
+
+def _agora() -> datetime:
+    return datetime.now().replace(microsecond=0)
+
+
+@dataclass
+class Partida:
+    codigo: str
+    nome: str
+    anfitriao_id: int
+    max_jogadores: int = 4
+    privada: bool = False
+    id: Optional[int] = None
+    status: StatusPartida = StatusPartida.AGUARDANDO
+    participantes: List[Participante] = field(default_factory=list)
+    monte: List[Carta] = field(default_factory=list)
+    descarte: List[Carta] = field(default_factory=list)
+    cor_atual: Optional[Cor] = None
+    vez: int = 0
+    sentido: int = 1
+    turno: int = 0
+    vencedor_id: Optional[int] = None
+    lances: List[Lance] = field(default_factory=list)
+    criada_em: datetime = field(default_factory=_agora)
+    iniciada_em: Optional[datetime] = None
+    finalizada_em: Optional[datetime] = None
+    regras: Regras = field(
+        default_factory=RegrasClassicas, compare=False, repr=False
+    )
+
+    def __post_init__(self) -> None:
+        self.nome = self.nome.strip()
+        if not self.nome:
+            raise EstadoInvalido("Dê um nome para a sala.")
+        minimo, maximo = self.regras.min_jogadores, self.regras.max_jogadores
+        if not minimo <= self.max_jogadores <= maximo:
+            raise EstadoInvalido(
+                f"A sala aceita de {minimo} a {maximo} jogadores."
+            )
+
+    # ----------------------------------------------------------------
+    # Consultas
+    # ----------------------------------------------------------------
+    @property
+    def topo(self) -> Optional[Carta]:
+        return self.descarte[-1] if self.descarte else None
+
+    @property
+    def esta_cheia(self) -> bool:
+        return len(self.participantes) >= self.max_jogadores
+
+    @property
+    def participante_da_vez(self) -> Participante:
+        return self.participantes[self.vez]
+
+    @property
+    def proximo_participante(self) -> Participante:
+        return self.participantes[self._indice_apos(1)]
+
+    def tem_jogador(self, jogador_id: int) -> bool:
+        return any(p.jogador_id == jogador_id for p in self.participantes)
+
+    def participante(self, jogador_id: int) -> Participante:
+        for participante in self.participantes:
+            if participante.jogador_id == jogador_id:
+                return participante
+        raise EstadoInvalido("Você não está nesta partida.")
+
+    def eh_vez_de(self, jogador_id: int) -> bool:
+        return (
+            self.status is StatusPartida.EM_ANDAMENTO
+            and self.participante_da_vez.jogador_id == jogador_id
+        )
+
+    def pode_jogar(self, carta: Carta) -> bool:
+        return self.regras.pode_jogar(carta, self.topo, self.cor_atual)
+
+    def cartas_jogaveis(self, jogador_id: int) -> Set[int]:
+        if not self.eh_vez_de(jogador_id):
+            return set()
+        mao = self.participante(jogador_id).mao
+        return {carta.id for carta in mao if self.pode_jogar(carta)}
+
+    def classificacao(self) -> List[Participante]:
+        """Vencedor primeiro; depois quem ficou com menos cartas."""
+        return sorted(
+            self.participantes,
+            key=lambda p: (p.jogador_id != self.vencedor_id, len(p.mao)),
+        )
+
+    def pontos_na_mao(self, participante: Participante) -> int:
+        return sum(self.regras.pontos(carta) for carta in participante.mao)
+
+    # ----------------------------------------------------------------
+    # Comandos da sala de espera
+    # ----------------------------------------------------------------
+    def adicionar_jogador(self, jogador: Jogador) -> None:
+        self._exigir_status(StatusPartida.AGUARDANDO, "A partida já começou.")
+        if self.tem_jogador(jogador.id):
+            return
+        if self.esta_cheia:
+            raise EstadoInvalido("A sala está cheia.")
+        self.participantes.append(
+            Participante(jogador.id, jogador.apelido, jogador.robo)
+        )
+
+    def remover_jogador(self, jogador_id: int) -> None:
+        self._exigir_status(
+            StatusPartida.AGUARDANDO,
+            "Não é possível sair de uma partida em andamento.",
+        )
+        self.participantes.remove(self.participante(jogador_id))
+        humanos = [p for p in self.participantes if not p.robo]
+        if jogador_id == self.anfitriao_id and humanos:
+            self.anfitriao_id = humanos[0].jogador_id
+
+    def iniciar(self, solicitante_id: int, embaralhador: Embaralhador) -> None:
+        self._exigir_status(StatusPartida.AGUARDANDO, "A partida já começou.")
+        if solicitante_id != self.anfitriao_id:
+            raise EstadoInvalido("Só o anfitrião pode iniciar a partida.")
+        if len(self.participantes) < self.regras.min_jogadores:
+            raise EstadoInvalido(
+                f"São necessários pelo menos {self.regras.min_jogadores} "
+                "jogadores."
+            )
+
+        self.monte = criar_baralho()
+        embaralhador.embaralhar(self.monte)
+        for _ in range(self.regras.cartas_iniciais):
+            for participante in self.participantes:
+                participante.mao.append(self.monte.pop())
+        primeira = self._virar_primeira_carta()
+
+        self.status = StatusPartida.EM_ANDAMENTO
+        self.vez = 0
+        self.sentido = 1
+        self.turno = 1
+        self.iniciada_em = _agora()
+        self._registrar(f"Partida iniciada. Primeira carta: {primeira.nome}.")
+
+    # ----------------------------------------------------------------
+    # Comandos da mesa
+    # ----------------------------------------------------------------
+    def jogar_carta(
+        self,
+        jogador_id: int,
+        carta_id: int,
+        embaralhador: Embaralhador,
+        cor_escolhida: Optional[Cor] = None,
+    ) -> Carta:
+        participante = self._exigir_vez(jogador_id)
+        carta = participante.carta(carta_id)
+        if not self.pode_jogar(carta):
+            raise JogadaInvalida(
+                f"{carta.nome} não combina com {self.topo.nome} "
+                f"(cor atual: {self.cor_atual.nome})."
+            )
+        if carta.eh_curinga and cor_escolhida is None:
+            raise JogadaInvalida("Escolha a cor do curinga.")
+
+        participante.mao.remove(carta)
+        self.descarte.append(carta)
+        self.cor_atual = cor_escolhida if carta.eh_curinga else carta.cor
+        texto = f"{participante.apelido} jogou {carta.nome}"
+        if carta.eh_curinga:
+            texto += f" → {self.cor_atual.nome}"
+        self._registrar(texto)
+
+        if not participante.mao:
+            self._finalizar(participante)
+            return carta
+        self._verificar_duno(participante, embaralhador)
+        self._aplicar_efeito(carta, embaralhador)
+        return carta
+
+    def comprar_carta(
+        self, jogador_id: int, embaralhador: Embaralhador
+    ) -> Optional[Carta]:
+        """Compra uma carta e passa a vez (regra provisória)."""
+        participante = self._exigir_vez(jogador_id)
+        compradas = self._comprar_para(participante, 1, embaralhador)
+        self._registrar(f"{participante.apelido} comprou 1 carta")
+        self._avancar(1)
+        return compradas[0] if compradas else None
+
+    def avisar_duno(self, jogador_id: int) -> None:
+        self._exigir_status(
+            StatusPartida.EM_ANDAMENTO, "A partida não está em andamento."
+        )
+        participante = self.participante(jogador_id)
+        tamanho = len(participante.mao)
+        permitido = tamanho == 1 or (
+            tamanho == 2 and self.eh_vez_de(jogador_id)
+        )
+        if not permitido:
+            raise JogadaInvalida(
+                "Duno! só vale com 1 carta na mão, ou com 2 na sua vez. "
+                f"Você tem {tamanho}."
+            )
+        if participante.avisou_duno:
+            return
+        participante.avisou_duno = True
+        self._registrar(f"{participante.apelido} avisou Duno!")
+
+    # ----------------------------------------------------------------
+    # Regras internas
+    # ----------------------------------------------------------------
+    def _virar_primeira_carta(self) -> Carta:
+        while True:
+            carta = self.monte.pop()
+            if carta.tipo is TipoCarta.NUMERO:
+                self.descarte = [carta]
+                self.cor_atual = carta.cor
+                return carta
+            self.monte.insert(0, carta)
+
+    def _verificar_duno(
+        self, participante: Participante, embaralhador: Embaralhador
+    ) -> None:
+        if len(participante.mao) != 1 or participante.avisou_duno:
+            return
+        penalidade = self.regras.penalidade_sem_duno
+        self._comprar_para(participante, penalidade, embaralhador)
+        self._registrar(
+            f"{participante.apelido} não avisou Duno! e comprou "
+            f"{penalidade} cartas"
+        )
+
+    def _aplicar_efeito(self, carta: Carta, embaralhador: Embaralhador):
+        if carta.tipo is TipoCarta.INVERTER:
+            self.sentido *= -1
+            self._registrar("O sentido do jogo foi invertido")
+            # Com dois jogadores, inverter funciona como pular.
+            self._avancar(2 if len(self.participantes) == 2 else 1)
+        elif carta.tipo is TipoCarta.PULAR:
+            self._registrar(
+                f"{self.proximo_participante.apelido} perdeu a vez"
+            )
+            self._avancar(2)
+        elif carta.tipo is TipoCarta.MAIS_DOIS:
+            self._fazer_proximo_comprar(2, embaralhador)
+        elif carta.tipo is TipoCarta.CURINGA_MAIS_QUATRO:
+            self._fazer_proximo_comprar(4, embaralhador)
+        else:
+            self._avancar(1)
+
+    def _fazer_proximo_comprar(self, quantidade, embaralhador) -> None:
+        alvo = self.proximo_participante
+        self._comprar_para(alvo, quantidade, embaralhador)
+        self._registrar(f"{alvo.apelido} comprou {quantidade} e perdeu a vez")
+        self._avancar(2)
+
+    def _comprar_para(
+        self,
+        participante: Participante,
+        quantidade: int,
+        embaralhador: Embaralhador,
+    ) -> List[Carta]:
+        compradas = []
+        for _ in range(quantidade):
+            if not self.monte:
+                self._repor_monte(embaralhador)
+            if not self.monte:
+                break
+            compradas.append(self.monte.pop())
+        participante.mao.extend(compradas)
+        if len(participante.mao) > 1:
+            participante.avisou_duno = False
+        return compradas
+
+    def _repor_monte(self, embaralhador: Embaralhador) -> None:
+        """Monte vazio: o descarte (menos o topo) vira o novo monte."""
+        if len(self.descarte) <= 1:
+            return
+        topo = self.descarte.pop()
+        self.monte, self.descarte = self.descarte, [topo]
+        embaralhador.embaralhar(self.monte)
+
+    def _finalizar(self, vencedor: Participante) -> None:
+        self.status = StatusPartida.FINALIZADA
+        self.vencedor_id = vencedor.jogador_id
+        self.finalizada_em = _agora()
+        self._registrar(f"{vencedor.apelido} ficou sem cartas e venceu")
+
+    def _indice_apos(self, passos: int) -> int:
+        return (self.vez + passos * self.sentido) % len(self.participantes)
+
+    def _avancar(self, passos: int) -> None:
+        self.vez = self._indice_apos(passos)
+        self.turno += 1
+
+    def _exigir_vez(self, jogador_id: int) -> Participante:
+        self._exigir_status(
+            StatusPartida.EM_ANDAMENTO, "A partida não está em andamento."
+        )
+        participante = self.participante(jogador_id)
+        da_vez = self.participante_da_vez
+        if da_vez.jogador_id != jogador_id:
+            raise ForaDaVez(f"Agora é a vez de {da_vez.apelido}.")
+        return participante
+
+    def _exigir_status(self, status: StatusPartida, mensagem: str) -> None:
+        if self.status is not status:
+            raise EstadoInvalido(mensagem)
+
+    def _registrar(self, texto: str) -> None:
+        self.lances.append(Lance(self.turno, texto))

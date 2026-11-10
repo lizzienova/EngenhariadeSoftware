@@ -1,0 +1,164 @@
+"""Modelos de tela da mesa de jogo e da escolha de cor."""
+
+from collections import Counter
+from dataclasses import dataclass
+from typing import List, Optional
+
+from app.presenters.avatares import cor_do_avatar
+from app.presenters.cartas import FORMAS, CartaVM, apresentar_carta
+from domain.carta import Cor, TipoCarta
+from domain.excecoes import JogadaInvalida
+from domain.partida import Lance, Participante, Partida
+
+LANCES_VISIVEIS = 12
+
+
+@dataclass(frozen=True)
+class OponenteVM:
+    apelido: str
+    iniciais: str
+    cor_avatar: str
+    cartas: int
+    situacao: str
+    destaque: bool
+    robo: bool
+
+
+@dataclass(frozen=True)
+class MesaVM:
+    partida_id: int
+    nome: str
+    codigo: str
+    turno: int
+    oponentes: List[OponenteVM]
+    mao: List[CartaVM]
+    topo: CartaVM
+    cor_embaixo: Optional[str]
+    cor_atual: str
+    cor_atual_nome: str
+    sentido: str
+    vez_de: str
+    minha_vez: bool
+    monte: int
+    mensagem: str
+    lances: List[Lance]
+
+
+def apresentar_mesa(partida: Partida, jogador_id: int) -> MesaVM:
+    eu = partida.participante(jogador_id)
+    jogaveis = partida.cartas_jogaveis(jogador_id)
+    minha_vez = partida.eh_vez_de(jogador_id)
+    da_vez = partida.participante_da_vez
+    embaixo = partida.descarte[-2] if len(partida.descarte) > 1 else None
+
+    return MesaVM(
+        partida_id=partida.id,
+        nome=partida.nome,
+        codigo=partida.codigo,
+        turno=partida.turno,
+        oponentes=[
+            _oponente(partida, p) for p in _oponentes_em_ordem(partida, eu)
+        ],
+        mao=[apresentar_carta(c, c.id in jogaveis) for c in eu.mao],
+        topo=apresentar_carta(partida.topo),
+        cor_embaixo=apresentar_carta(embaixo).cor if embaixo else None,
+        cor_atual=partida.cor_atual.value,
+        cor_atual_nome=partida.cor_atual.nome,
+        sentido="Horário" if partida.sentido == 1 else "Anti-horário",
+        vez_de="Você" if minha_vez else da_vez.apelido,
+        minha_vez=minha_vez,
+        monte=len(partida.monte),
+        mensagem=_mensagem(partida, minha_vez, bool(jogaveis), da_vez),
+        lances=list(reversed(partida.lances))[:LANCES_VISIVEIS],
+    )
+
+
+def _oponentes_em_ordem(partida: Partida, eu: Participante):
+    indice = partida.participantes.index(eu)
+    total = len(partida.participantes)
+    return [
+        partida.participantes[(indice + passo) % total]
+        for passo in range(1, total)
+    ]
+
+
+def _oponente(partida: Partida, participante: Participante) -> OponenteVM:
+    da_vez = participante is partida.participante_da_vez
+    if da_vez:
+        situacao = "Jogando agora"
+    elif participante.avisou_duno and len(participante.mao) == 1:
+        situacao = "Avisou Duno!"
+    elif participante is partida.proximo_participante:
+        situacao = "Próximo a jogar"
+    else:
+        situacao = "Robô" if participante.robo else "Aguardando"
+    return OponenteVM(
+        apelido=participante.apelido,
+        iniciais=participante.iniciais,
+        cor_avatar=cor_do_avatar(participante.jogador_id),
+        cartas=len(participante.mao),
+        situacao=situacao,
+        destaque=da_vez or situacao == "Avisou Duno!",
+        robo=participante.robo,
+    )
+
+
+def _mensagem(partida, minha_vez, tem_jogada, da_vez) -> str:
+    if not minha_vez:
+        return f"Aguardando {da_vez.apelido} jogar…"
+    if not tem_jogada:
+        return "Você não tem jogada. Compre uma carta do monte."
+    cor = partida.cor_atual.nome.lower()
+    topo = partida.topo
+    if topo.tipo is TipoCarta.NUMERO:
+        return (
+            f"Sua vez. Jogue uma carta {cor}, um {topo.numero} "
+            "ou um curinga."
+        )
+    return f"Sua vez. Jogue uma carta {cor} ou um curinga."
+
+
+# --------------------------------------------------------------------
+# Escolha de cor do curinga
+# --------------------------------------------------------------------
+@dataclass(frozen=True)
+class OpcaoCorVM:
+    valor: str
+    nome: str
+    forma: str
+    quantidade: int
+    sugerida: bool
+
+
+@dataclass(frozen=True)
+class EscolhaCorVM:
+    partida_id: int
+    carta: CartaVM
+    opcoes: List[OpcaoCorVM]
+
+
+def apresentar_escolha_de_cor(
+    partida: Partida, jogador_id: int, carta_id: Optional[int]
+) -> EscolhaCorVM:
+    if carta_id is None:
+        raise JogadaInvalida("Selecione um curinga da sua mão.")
+    eu = partida.participante(jogador_id)
+    carta = eu.carta(carta_id)
+    if not carta.eh_curinga:
+        raise JogadaInvalida("Só curingas pedem escolha de cor.")
+    contagem = Counter(c.cor for c in eu.mao if c.cor)
+    sugerida = contagem.most_common(1)[0][0] if contagem else Cor.VERMELHO
+    return EscolhaCorVM(
+        partida_id=partida.id,
+        carta=apresentar_carta(carta),
+        opcoes=[
+            OpcaoCorVM(
+                valor=cor.value,
+                nome=cor.nome,
+                forma=FORMAS[cor],
+                quantidade=contagem.get(cor, 0),
+                sugerida=cor is sugerida,
+            )
+            for cor in Cor
+        ],
+    )

@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% from "_macros.html" import avatar, carta, icone %}
+{% block titulo %}Fim da partida{% endblock %}
+{% block corpo %}
+<section class="fim-heroi">
+  <div class="fim-heroi__conteudo">
+    <div class="leque" aria-hidden="true">
+      {{ carta({"cor": "azul", "forma": "losango"}) }}
+      {{ carta({"cor": "amarelo", "centro": "D", "forma": "triangulo"}) }}
+      {{ carta({"cor": "vermelho", "forma": "circulo"}) }}
+    </div>
+    <div class="pilha" style="flex: 1 1 320px; gap: 8px;">
+      <span class="sobretitulo">Fim da partida · {{ tela.nome }}</span>
+      <h1>{{ "Você venceu" if tela.venci else tela.vencedor ~ " venceu" }}</h1>
+      <p style="color: #C9D8D0;">
+        Ficou sem cartas no turno {{ tela.turno }}. Partida de {{ tela.jogadores }} jogadores{% if tela.duracao_min %}, {{ tela.duracao_min }} min{% endif %}.
+      </p>
+    </div>
+  </div>
+</section>
+
+<div class="fim-corpo">
+  <section class="painel">
+    <div class="painel__titulo">
+      <h2 style="font-size: 16px; letter-spacing: 0;">Classificação</h2>
+      <span class="subtitulo">Pontos na mão pela contagem clássica · pode mudar com as regras do Duno</span>
+    </div>
+    <div class="rolagem">
+      <table class="tabela">
+        <thead>
+          <tr><th scope="col">Posição</th><th scope="col">Jogador</th><th scope="col" class="num">Cartas na mão</th><th scope="col" class="num">Pontos na mão</th></tr>
+        </thead>
+        <tbody>
+          {% for linha in tela.linhas %}
+          <tr class="{{ 'linha-vencedor' if linha.vencedor }}">
+            <td class="posicao">{{ linha.posicao }}º</td>
+            <td><div class="celula-jogador">
+              {{ avatar(linha.iniciais, linha.cor_avatar) }}
+              {{ linha.apelido }}{% if linha.voce %} (você){% endif %}
+              {% if linha.vencedor %}<span class="selo selo--destaque">Vencedor</span>{% endif %}
+            </div></td>
+            <td class="num">{{ linha.cartas }}</td>
+            <td class="num">{{ linha.pontos }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <div class="acoes-centro">
+    <a class="btn btn--primario" href="{{ url_for('lobby.index') }}">{{ icone("repetir") }} Nova partida</a>
+    <a class="btn btn--contorno" href="{{ url_for('historico.index') }}">Ver meu histórico</a>
+    <a class="btn btn--fantasma" href="{{ url_for('lobby.index') }}">Voltar às partidas</a>
+  </div>
+</div>
+{% endblock %}

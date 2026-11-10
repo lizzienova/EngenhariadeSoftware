@@ -1,0 +1,102 @@
+"""Telas 3 a 6 — Sala de espera, mesa, escolha de cor e fim."""
+
+from flask import Blueprint, redirect, render_template, request, url_for
+
+from app.presenters.mesa import apresentar_escolha_de_cor, apresentar_mesa
+from app.presenters.telas import apresentar_fim, apresentar_sala
+from app.routes._apoio import casos, jogador_id, login_obrigatorio
+from domain.excecoes import EstadoInvalido, JogadaInvalida
+from domain.partida import StatusPartida
+
+bp = Blueprint("partida", __name__, url_prefix="/partidas/<int:partida_id>")
+
+
+def _voltar(partida_id: int):
+    return redirect(url_for("partida.ver", partida_id=partida_id))
+
+
+@bp.get("")
+@login_obrigatorio
+def ver(partida_id: int):
+    partida = casos().executar_jogadas_dos_robos.executar(partida_id)
+    eu = jogador_id()
+    if partida.status is StatusPartida.AGUARDANDO:
+        return render_template("sala.html", tela=apresentar_sala(partida, eu))
+    if not partida.tem_jogador(eu):
+        raise EstadoInvalido("Essa partida já começou sem você.")
+    if partida.status is StatusPartida.EM_ANDAMENTO:
+        return render_template("mesa.html", mesa=apresentar_mesa(partida, eu))
+    return render_template("fim.html", tela=apresentar_fim(partida, eu))
+
+
+@bp.post("/entrar")
+@login_obrigatorio
+def entrar(partida_id: int):
+    casos().entrar_na_partida.executar(jogador_id(), partida_id=partida_id)
+    return _voltar(partida_id)
+
+
+@bp.post("/sair")
+@login_obrigatorio
+def sair(partida_id: int):
+    casos().sair_da_partida.executar(jogador_id(), partida_id)
+    return redirect(url_for("lobby.index"))
+
+
+@bp.post("/robos")
+@login_obrigatorio
+def adicionar_robo(partida_id: int):
+    casos().adicionar_robo.executar(jogador_id(), partida_id)
+    return _voltar(partida_id)
+
+
+@bp.post("/iniciar")
+@login_obrigatorio
+def iniciar(partida_id: int):
+    casos().iniciar_partida.executar(jogador_id(), partida_id)
+    return _voltar(partida_id)
+
+
+@bp.post("/jogar")
+@login_obrigatorio
+def jogar(partida_id: int):
+    carta_id = request.form.get("carta_id", type=int)
+    cor = request.form.get("cor")
+    if carta_id is None:
+        raise JogadaInvalida("Selecione uma carta da sua mão.")
+    if not cor and _eh_curinga(partida_id, carta_id):
+        return redirect(
+            url_for(
+                "partida.escolher_cor", partida_id=partida_id, carta=carta_id
+            )
+        )
+    casos().jogar_carta.executar(jogador_id(), partida_id, carta_id, cor)
+    return _voltar(partida_id)
+
+
+@bp.get("/escolher-cor")
+@login_obrigatorio
+def escolher_cor(partida_id: int):
+    partida = casos().obter_partida.executar(partida_id)
+    carta_id = request.args.get("carta", type=int)
+    tela = apresentar_escolha_de_cor(partida, jogador_id(), carta_id)
+    return render_template("escolher_cor.html", tela=tela)
+
+
+@bp.post("/comprar")
+@login_obrigatorio
+def comprar(partida_id: int):
+    casos().comprar_carta.executar(jogador_id(), partida_id)
+    return _voltar(partida_id)
+
+
+@bp.post("/duno")
+@login_obrigatorio
+def avisar_duno(partida_id: int):
+    casos().avisar_duno.executar(jogador_id(), partida_id)
+    return _voltar(partida_id)
+
+
+def _eh_curinga(partida_id: int, carta_id: int) -> bool:
+    partida = casos().obter_partida.executar(partida_id)
+    return partida.participante(jogador_id()).carta(carta_id).eh_curinga

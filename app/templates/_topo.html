@@ -1,0 +1,20 @@
+{% from "_macros.html" import avatar %}
+<header class="topo">
+  <a class="marca" href="{{ url_for('lobby.index') }}">
+    <span class="marca__logo" aria-hidden="true">D</span>
+    <span class="marca__nome">Duno</span>
+  </a>
+  <nav class="nav" aria-label="Principal">
+    <a href="{{ url_for('lobby.index') }}" class="{{ 'ativo' if request.blueprint != 'historico' }}">Partidas</a>
+    <a href="{{ url_for('historico.index') }}" class="{{ 'ativo' if request.blueprint == 'historico' }}">Histórico</a>
+  </nav>
+  {% if jogador_atual %}
+  <div class="usuario">
+    {{ avatar(jogador_atual.iniciais, jogador_atual.cor) }}
+    <strong>{{ jogador_atual.apelido }}</strong>
+    <form method="post" action="{{ url_for('auth.sair') }}">
+      <button class="btn btn--fantasma" type="submit">Sair</button>
+    </form>
+  </div>
+  {% endif %}
+</header>

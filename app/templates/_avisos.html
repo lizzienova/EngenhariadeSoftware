@@ -1,0 +1,12 @@
+{% from "_macros.html" import icone %}
+{% with mensagens = get_flashed_messages(with_categories=true) %}
+{% if mensagens %}
+<div class="avisos" role="status">
+  {% for categoria, mensagem in mensagens %}
+  <div class="aviso{% if categoria == 'erro' %} aviso--erro{% endif %}">
+    {{ icone("alerta") }}<span>{{ mensagem }}</span>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+{% endwith %}
