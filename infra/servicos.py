@@ -1,13 +1,15 @@
-"""Implementações concretas de portas que dependem de aleatoriedade."""
+"""Implementações concretas de portas que dependem de aleatoriedade ou
+do horário do sistema."""
 
 import random
+from datetime import datetime
 from typing import List, Optional
 
 from domain.baralho import Embaralhador
 from domain.carta import Carta
-from use_cases.portas import GeradorCodigo
+from use_cases.portas import GeradorCodigo, Relogio
 
-# Sem 0/O e 1/I/L, para ninguém errar ao digitar o código.
+# H03: sem 0/O e 1/I (e também sem L), para ninguém errar ao digitar.
 ALFABETO_CODIGO = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"
 
 
@@ -20,7 +22,7 @@ class EmbaralhadorAleatorio(Embaralhador):
 
 
 class GeradorCodigoAleatorio(GeradorCodigo):
-    def __init__(self, tamanho: int = 4) -> None:
+    def __init__(self, tamanho: int = 6) -> None:
         self._tamanho = tamanho
         self._gerador = random.SystemRandom()
 
@@ -28,3 +30,8 @@ class GeradorCodigoAleatorio(GeradorCodigo):
         return "".join(
             self._gerador.choice(ALFABETO_CODIGO) for _ in range(self._tamanho)
         )
+
+
+class RelogioDoSistema(Relogio):
+    def agora(self) -> datetime:
+        return datetime.now().replace(microsecond=0)

@@ -37,7 +37,7 @@ python scripts/gerar_capturas.py   # regenera as imagens de docs/telas
 | #   | Backlog | História | Caso de uso | Tela |
 | --- | ------- | -------- | ----------- | ---- |
 | HU1 | H01 | Como jogador, quero criar um perfil com apelido e avatar, para que meus amigos me reconheçam na sala. | `CriarPerfil` | 1 |
-| HU2 | H03, H04 | Como jogador, quero criar uma sala ou entrar por código para jogar com a turma. | `CriarPartida`, `EntrarNaPartida`, `SairDaPartida` | 2, 3 |
+| HU2 | H03, H04 | Como jogador, quero criar uma sala ou entrar por código para jogar com a turma. | `CriarPartida`, `EntrarNaPartida`, `SairDaPartida`, `EncerrarSalasExpiradas` | 2, 3 |
 | HU3 | H05 | Como anfitrião, quero iniciar a partida para que as cartas sejam embaralhadas e distribuídas. | `IniciarPartida`, `AdicionarRobo` | 3 |
 | HU4 | H07–H10 | Como jogador, quero jogar uma carta válida ou comprar do monte na minha vez. | `JogarCarta`, `ComprarCarta`, `ExecutarJogadasDosRobos` | 4, 5 |
 | HU5 | H11 | Como jogador, quero avisar "Duno!" quando ficar com uma carta. | `AvisarDuno` | 4 |
@@ -51,6 +51,13 @@ identificado pelo id interno; avatar escolhido entre 12 opções, com a
 primeira já selecionada. O perfil fica salvo no dispositivo (cookie de
 sessão permanente), então quem já tem perfil abre direto na tela de
 partidas. O prefixo `robo_` é reservado para os jogadores robôs.
+
+**HU2 / H03 — sala com código:** o código tem 6 caracteres (letras
+maiúsculas e números, sem `0`, `O`, `1`, `I` nem `L`) e é único. A sala
+aceita de 2 a 10 jogadores, quem cria é o anfitrião, e a sala de espera
+mostra o código com os botões *Copiar código* e *Compartilhar* e o contador
+de vagas (ex.: 3/4). Uma sala que fica 30 minutos sem a partida começar é
+encerrada; quem estava nela volta à tela de partidas com um aviso.
 
 **Entidades:** `Jogador` (apelido e avatar), `Partida` (agregado com
 `Participante` e `Lance`) e
@@ -92,8 +99,10 @@ infra (SQLite)┘         ▲
 ```
 
 - **Entidades** (`domain/`): `Partida` concentra as regras (vez, efeitos das
-  cartas, aviso de Duno!, vitória, reposição do monte). Erros de regra são
-  exceções de domínio com mensagens prontas para o jogador.
+  cartas, aviso de Duno!, vitória, reposição do monte, expiração da sala).
+  Erros de regra são exceções de domínio com mensagens prontas para o
+  jogador. O domínio não lê o relógio nem sorteia nada: o horário chega
+  como parâmetro (`agora`) e a aleatoriedade pela porta `Embaralhador`.
 - **Casos de uso** (`use_cases/`): carregam a entidade pela porta, chamam um
   método dela e salvam o resultado. Não sabem que existe HTTP ou SQL.
 - **Interface adapters** (`app/routes`, `app/presenters`): as rotas traduzem
@@ -112,19 +121,19 @@ infra (SQLite)┘         ▲
 | **S** — Responsabilidade única | Um caso de uso por classe (`JogarCarta`, `ComprarCarta`…). Presenters só formatam. O serializador só converte JSON. Os repositórios só persistem. |
 | **O** — Aberto/fechado | `Regras` (`domain/regras.py`) é uma estratégia: as regras do Duno entram como nova subclasse, sem mexer em `Partida`. O mesmo vale para `EstrategiaRobo`. |
 | **L** — Substituição de Liskov | `RepositorioPartidasSQLite` e `RepositorioPartidasEmMemoria` são intercambiáveis: os mesmos casos de uso rodam com qualquer um, em produção e nos testes. |
-| **I** — Segregação de interfaces | Portas pequenas e separadas: `RepositorioJogadores`, `RepositorioPartidas`, `GeradorCodigo`, `Embaralhador`. Um caso de uso recebe só as portas que usa. A porta de jogadores só tem a busca que algum caso de uso usa: `buscar_robo_por_apelido` existe porque `AdicionarRobo` precisa dela; não há busca de pessoas por apelido, que não é único. |
-| **D** — Inversão de dependência | Casos de uso e entidades dependem de abstrações (`use_cases/portas.py`, `Embaralhador`). As implementações concretas só são escolhidas em `app/container.py`. |
+| **I** — Segregação de interfaces | Portas pequenas e separadas: `RepositorioJogadores`, `RepositorioPartidas`, `GeradorCodigo`, `Embaralhador`, `Relogio`. Um caso de uso recebe só as portas que usa. A porta de jogadores só tem a busca que algum caso de uso usa: `buscar_robo_por_apelido` existe porque `AdicionarRobo` precisa dela; não há busca de pessoas por apelido, que não é único. |
+| **D** — Inversão de dependência | Casos de uso e entidades dependem de abstrações (`use_cases/portas.py`, `Embaralhador`). As implementações concretas só são escolhidas em `app/container.py`. Exemplo: os casos de uso pedem o horário à porta `Relogio`; em produção ela é `RelogioDoSistema` (`infra/servicos.py`) e nos testes é `RelogioFixo`, que só anda quando o teste manda, o que permite testar a expiração de 30 minutos sem esperar. |
 
 ## Testes
 
 - `tests/use_cases/`: a lógica de negócio é testada **isolada da
-  infraestrutura**, com repositórios em memória e um embaralhador
-  determinístico (`tests/fakes.py`).
+  infraestrutura**, com repositórios em memória, um embaralhador
+  determinístico e um relógio fixo (`tests/fakes.py`).
 - `tests/domain/`: as regras do jogo (efeitos, Duno!, vitória, baralho).
 - `tests/infra/`: um teste de integração do SQLite e outro das rotas, que
   confirmam que as peças encaixam.
 
-126 testes, com 98% de cobertura em `domain/` e `use_cases/`. O estilo é
+142 testes, com 98% de cobertura em `domain/` e `use_cases/`. O estilo é
 verificado com `flake8` (PEP-8, até 79 colunas).
 
 ## Uso de IA

@@ -4,7 +4,7 @@ from domain.baralho import Embaralhador
 from domain.partida import Partida, StatusPartida
 from domain.robo import EstrategiaRobo
 from use_cases._comum import obter_partida
-from use_cases.portas import RepositorioPartidas
+from use_cases.portas import Relogio, RepositorioPartidas
 
 LIMITE_DE_JOGADAS = 200
 
@@ -15,10 +15,12 @@ class ExecutarJogadasDosRobos:
         partidas: RepositorioPartidas,
         embaralhador: Embaralhador,
         estrategia: EstrategiaRobo,
+        relogio: Relogio,
     ) -> None:
         self._partidas = partidas
         self._embaralhador = embaralhador
         self._estrategia = estrategia
+        self._relogio = relogio
 
     def executar(self, partida_id: int) -> Partida:
         partida = obter_partida(self._partidas, partida_id)
@@ -46,4 +48,10 @@ class ExecutarJogadasDosRobos:
         if len(robo.mao) == 2:
             partida.avisar_duno(robo.jogador_id)
         carta, cor = jogada
-        partida.jogar_carta(robo.jogador_id, carta.id, self._embaralhador, cor)
+        partida.jogar_carta(
+            robo.jogador_id,
+            carta.id,
+            self._embaralhador,
+            cor,
+            self._relogio.agora(),
+        )

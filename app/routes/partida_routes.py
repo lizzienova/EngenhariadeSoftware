@@ -1,6 +1,13 @@
 """Telas 3 a 6 — Sala de espera, mesa, escolha de cor e fim."""
 
-from flask import Blueprint, redirect, render_template, request, url_for
+from flask import (
+    Blueprint,
+    flash,
+    redirect,
+    render_template,
+    request,
+    url_for,
+)
 
 from app.presenters.mesa import apresentar_escolha_de_cor, apresentar_mesa
 from app.presenters.telas import apresentar_fim, apresentar_sala
@@ -18,8 +25,15 @@ def _voltar(partida_id: int):
 @bp.get("")
 @login_obrigatorio
 def ver(partida_id: int):
+    casos().encerrar_salas_expiradas.executar()
     partida = casos().executar_jogadas_dos_robos.executar(partida_id)
     eu = jogador_id()
+    if partida.status is StatusPartida.EXPIRADA:
+        flash(
+            "A sala ficou 30 minutos sem a partida começar e foi encerrada.",
+            "info",
+        )
+        return redirect(url_for("lobby.index"))
     if partida.status is StatusPartida.AGUARDANDO:
         return render_template("sala.html", tela=apresentar_sala(partida, eu))
     if not partida.tem_jogador(eu):
@@ -32,6 +46,7 @@ def ver(partida_id: int):
 @bp.post("/entrar")
 @login_obrigatorio
 def entrar(partida_id: int):
+    casos().encerrar_salas_expiradas.executar()
     casos().entrar_na_partida.executar(jogador_id(), partida_id=partida_id)
     return _voltar(partida_id)
 

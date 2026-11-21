@@ -537,3 +537,16 @@ p { margin: 0; }
   .carta { --w: 72px; }
   .carta--g { --w: 96px; }
 }
+
+/* ---------- Código da sala (H03) ---------- */
+.codigo-sala { gap: 8px; align-items: flex-end; }
+.codigo-sala__acoes { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.codigo-sala__aviso { min-height: 16px; text-align: right; }
+.painel__titulo--contador { display: flex; justify-content: space-between; align-items: center; }
+.contador-vagas { font-family: "Roboto Mono", monospace; font-size: 14px; color: var(--texto-2); }
+@media (max-width: 640px) {
+  .codigo-sala { align-items: stretch; }
+  .codigo-sala__acoes { justify-content: stretch; }
+  .codigo-sala__acoes .btn { flex: 1; }
+  .codigo-sala__aviso { text-align: left; }
+}

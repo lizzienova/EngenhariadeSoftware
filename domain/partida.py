@@ -1,7 +1,7 @@
 """Entidade Partida: o agregado que concentra as regras de uma rodada."""
 
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
 from enum import Enum
 from typing import List, Optional, Set
 
@@ -16,6 +16,11 @@ class StatusPartida(str, Enum):
     AGUARDANDO = "aguardando"
     EM_ANDAMENTO = "em_andamento"
     FINALIZADA = "finalizada"
+    EXPIRADA = "expirada"
+
+
+# H03: sala sem partida iniciada expira depois deste tempo.
+TEMPO_PARA_EXPIRAR = timedelta(minutes=30)
 
 
 @dataclass
@@ -46,12 +51,12 @@ class Lance:
     texto: str
 
 
-def _agora() -> datetime:
-    return datetime.now().replace(microsecond=0)
-
-
 @dataclass
 class Partida:
+    """O domínio não lê o relógio: os horários chegam como parâmetro
+    (``agora``), vindos da porta Relogio usada pelos casos de uso. Sem
+    ``agora``, o horário simplesmente não é registrado."""
+
     codigo: str
     nome: str
     anfitriao_id: int
@@ -68,7 +73,7 @@ class Partida:
     turno: int = 0
     vencedor_id: Optional[int] = None
     lances: List[Lance] = field(default_factory=list)
-    criada_em: datetime = field(default_factory=_agora)
+    criada_em: Optional[datetime] = None
     iniciada_em: Optional[datetime] = None
     finalizada_em: Optional[datetime] = None
     regras: Regras = field(
@@ -103,6 +108,14 @@ class Partida:
     @property
     def proximo_participante(self) -> Participante:
         return self.participantes[self._indice_apos(1)]
+
+    def expirada(self, agora: datetime) -> bool:
+        """Sala aguardando há 30 minutos ou mais sem começar."""
+        return (
+            self.status is StatusPartida.AGUARDANDO
+            and self.criada_em is not None
+            and agora - self.criada_em >= TEMPO_PARA_EXPIRAR
+        )
 
     def tem_jogador(self, jogador_id: int) -> bool:
         return any(p.jogador_id == jogador_id for p in self.participantes)
@@ -142,7 +155,7 @@ class Partida:
     # Comandos da sala de espera
     # ----------------------------------------------------------------
     def adicionar_jogador(self, jogador: Jogador) -> None:
-        self._exigir_status(StatusPartida.AGUARDANDO, "A partida já começou.")
+        self._exigir_sala_aberta()
         if self.tem_jogador(jogador.id):
             return
         if self.esta_cheia:
@@ -164,8 +177,22 @@ class Partida:
         if jogador_id == self.anfitriao_id and humanos:
             self.anfitriao_id = humanos[0].jogador_id
 
-    def iniciar(self, solicitante_id: int, embaralhador: Embaralhador) -> None:
-        self._exigir_status(StatusPartida.AGUARDANDO, "A partida já começou.")
+    def expirar(self, agora: datetime) -> bool:
+        """Encerra a sala se ela expirou; diz se encerrou."""
+        if not self.expirada(agora):
+            return False
+        self.status = StatusPartida.EXPIRADA
+        self.finalizada_em = agora
+        self._registrar("A sala expirou: 30 minutos sem a partida começar")
+        return True
+
+    def iniciar(
+        self,
+        solicitante_id: int,
+        embaralhador: Embaralhador,
+        agora: Optional[datetime] = None,
+    ) -> None:
+        self._exigir_sala_aberta()
         if solicitante_id != self.anfitriao_id:
             raise EstadoInvalido("Só o anfitrião pode iniciar a partida.")
         if len(self.participantes) < self.regras.min_jogadores:
@@ -185,7 +212,7 @@ class Partida:
         self.vez = 0
         self.sentido = 1
         self.turno = 1
-        self.iniciada_em = _agora()
+        self.iniciada_em = agora
         self._registrar(f"Partida iniciada. Primeira carta: {primeira.nome}.")
 
     # ----------------------------------------------------------------
@@ -197,6 +224,7 @@ class Partida:
         carta_id: int,
         embaralhador: Embaralhador,
         cor_escolhida: Optional[Cor] = None,
+        agora: Optional[datetime] = None,
     ) -> Carta:
         participante = self._exigir_vez(jogador_id)
         carta = participante.carta(carta_id)
@@ -217,7 +245,7 @@ class Partida:
         self._registrar(texto)
 
         if not participante.mao:
-            self._finalizar(participante)
+            self._finalizar(participante, agora)
             return carta
         self._verificar_duno(participante, embaralhador)
         self._aplicar_efeito(carta, embaralhador)
@@ -333,10 +361,12 @@ class Partida:
         self.monte, self.descarte = self.descarte, [topo]
         embaralhador.embaralhar(self.monte)
 
-    def _finalizar(self, vencedor: Participante) -> None:
+    def _finalizar(
+        self, vencedor: Participante, agora: Optional[datetime]
+    ) -> None:
         self.status = StatusPartida.FINALIZADA
         self.vencedor_id = vencedor.jogador_id
-        self.finalizada_em = _agora()
+        self.finalizada_em = agora
         self._registrar(f"{vencedor.apelido} ficou sem cartas e venceu")
 
     def _indice_apos(self, passos: int) -> int:
@@ -355,6 +385,11 @@ class Partida:
         if da_vez.jogador_id != jogador_id:
             raise ForaDaVez(f"Agora é a vez de {da_vez.apelido}.")
         return participante
+
+    def _exigir_sala_aberta(self) -> None:
+        if self.status is StatusPartida.EXPIRADA:
+            raise EstadoInvalido("Esta sala expirou. Crie uma sala nova.")
+        self._exigir_status(StatusPartida.AGUARDANDO, "A partida já começou.")
 
     def _exigir_status(self, status: StatusPartida, mensagem: str) -> None:
         if self.status is not status:

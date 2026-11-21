@@ -3,6 +3,7 @@ import pytest
 from tests.fakes import (
     EmbaralhadorQueNaoEmbaralha,
     GeradorCodigoFixo,
+    RelogioFixo,
     RepositorioJogadoresEmMemoria,
     RepositorioPartidasEmMemoria,
 )
@@ -25,4 +26,9 @@ def embaralhador():
 
 @pytest.fixture
 def gerador_codigo():
-    return GeradorCodigoFixo("K7Q2", "M2XD", "Z9FA", "P4TT")
+    return GeradorCodigoFixo("K7Q2MX", "M2XDP4", "Z9FAB3", "P4TTH8")
+
+
+@pytest.fixture
+def relogio():
+    return RelogioFixo()

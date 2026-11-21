@@ -7,6 +7,7 @@ from domain.excecoes import ForaDaVez, JogadaInvalida
 from domain.partida import StatusPartida
 from domain.robo import EstrategiaRoboSimples
 from tests.fabricas import curinga, num, partida_em_andamento
+from tests.fakes import RelogioFixo
 from use_cases.avisar_duno import AvisarDuno
 from use_cases.comprar_carta import ComprarCarta
 from use_cases.executar_jogadas_dos_robos import ExecutarJogadasDosRobos
@@ -35,7 +36,9 @@ class TestJogarCarta:
                 AZUL_5,
             )
         )
-        JogarCarta(partidas, embaralhador).executar(1, partida.id, carta.id)
+        JogarCarta(partidas, embaralhador, RelogioFixo()).executar(
+            1, partida.id, carta.id
+        )
         salva = partidas.buscar_por_id(partida.id)
         assert salva.topo == carta
         assert salva.vez == 1
@@ -51,7 +54,7 @@ class TestJogarCarta:
         )
         salvamentos = partidas.salvamentos
         with pytest.raises(JogadaInvalida):
-            JogarCarta(partidas, embaralhador).executar(
+            JogarCarta(partidas, embaralhador, RelogioFixo()).executar(
                 1, partida.id, carta.id
             )
         assert partidas.salvamentos == salvamentos
@@ -70,7 +73,7 @@ class TestJogarCarta:
                 AZUL_5,
             )
         )
-        JogarCarta(partidas, embaralhador).executar(
+        JogarCarta(partidas, embaralhador, RelogioFixo()).executar(
             1, partida.id, coringa.id, "verde"
         )
         assert partidas.buscar_por_id(partida.id).cor_atual is Cor.VERDE
@@ -79,7 +82,7 @@ class TestJogarCarta:
         coringa = curinga()
         partida = salvar(partida_em_andamento([[coringa], []], AZUL_5))
         with pytest.raises(JogadaInvalida, match="roxo"):
-            JogarCarta(partidas, embaralhador).executar(
+            JogarCarta(partidas, embaralhador, RelogioFixo()).executar(
                 1, partida.id, coringa.id, "roxo"
             )
 
@@ -90,7 +93,9 @@ class TestJogarCarta:
         partida = salvar(
             partida_em_andamento([[carta], [num(Cor.AZUL, 9)]], AZUL_5)
         )
-        JogarCarta(partidas, embaralhador).executar(1, partida.id, carta.id)
+        JogarCarta(partidas, embaralhador, RelogioFixo()).executar(
+            1, partida.id, carta.id
+        )
         salva = partidas.buscar_por_id(partida.id)
         assert salva.status is StatusPartida.FINALIZADA
         assert salva.vencedor_id == 1
@@ -135,7 +140,7 @@ class TestAvisarDuno:
 class TestJogadasDosRobos:
     def _executar(self, partidas, embaralhador, partida_id):
         caso = ExecutarJogadasDosRobos(
-            partidas, embaralhador, EstrategiaRoboSimples()
+            partidas, embaralhador, EstrategiaRoboSimples(), RelogioFixo()
         )
         return caso.executar(partida_id)
 

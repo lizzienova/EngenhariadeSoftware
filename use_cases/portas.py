@@ -7,6 +7,7 @@ usam — gerar código e embaralhar são portas separadas dos repositórios.
 """
 
 from abc import ABC, abstractmethod
+from datetime import datetime
 from typing import List, Optional
 
 from domain.jogador import Jogador
@@ -42,6 +43,10 @@ class RepositorioPartidas(ABC):
         """Públicas, aguardando jogadores, com vaga e não vazias."""
 
     @abstractmethod
+    def listar_aguardando(self) -> List[Partida]:
+        """Todas as salas que ainda não começaram (públicas ou não)."""
+
+    @abstractmethod
     def listar_do_jogador(self, jogador_id: int) -> List[Partida]:
         """Todas as partidas de que o jogador participa."""
 
@@ -52,4 +57,12 @@ class RepositorioPartidas(ABC):
 class GeradorCodigo(ABC):
     @abstractmethod
     def gerar(self) -> str:
-        """Código curto para convidar jogadores (ex.: ``K7Q2``)."""
+        """Código para convidar jogadores (ex.: ``K7Q2MX``)."""
+
+
+class Relogio(ABC):
+    """Porta para o horário atual (DIP): o domínio e os casos de uso
+    nunca chamam datetime.now(); os testes usam um relógio fixo."""
+
+    @abstractmethod
+    def agora(self) -> datetime: ...

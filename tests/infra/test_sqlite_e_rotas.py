@@ -4,7 +4,9 @@ Os casos de uso são testados isolados (tests/use_cases); aqui só
 verificamos que a infraestrutura conversa bem com eles.
 """
 
+import re
 import sqlite3
+from datetime import datetime
 
 import pytest
 
@@ -18,7 +20,12 @@ from infra.repositories.repositorio_jogadores_sqlite import (
 from infra.repositories.repositorio_partidas_sqlite import (
     RepositorioPartidasSQLite,
 )
-from tests.fakes import EmbaralhadorQueNaoEmbaralha
+from infra.servicos import (
+    ALFABETO_CODIGO,
+    GeradorCodigoAleatorio,
+    RelogioDoSistema,
+)
+from tests.fakes import EmbaralhadorQueNaoEmbaralha, RelogioFixo
 
 
 @pytest.fixture
@@ -75,29 +82,72 @@ class TestRepositoriosSQLite:
         repo = RepositorioPartidasSQLite(banco)
         ana = jogadores.salvar(Jogador("ana"))
         bia = jogadores.salvar(Jogador("bia"))
-        partida = Partida(codigo="K7Q2", nome="Sala", anfitriao_id=ana.id)
+        partida = Partida(
+            codigo="K7Q2MX",
+            nome="Sala",
+            anfitriao_id=ana.id,
+            criada_em=datetime(2026, 11, 21, 10, 0),
+        )
         partida.adicionar_jogador(ana)
         partida.adicionar_jogador(bia)
         partida.iniciar(ana.id, EmbaralhadorQueNaoEmbaralha())
         repo.salvar(partida)
 
-        lida = repo.buscar_por_codigo("k7q2")
+        lida = repo.buscar_por_codigo("k7q2mx")
         assert lida == partida
         assert [p.id for p in repo.listar_do_jogador(bia.id)] == [partida.id]
         assert repo.listar_abertas() == []
+        assert repo.listar_aguardando() == []
+
+
+class TestServicos:
+    def test_codigo_tem_6_caracteres_sem_ambiguos(self):
+        gerador = GeradorCodigoAleatorio()
+        for _ in range(200):
+            codigo = gerador.gerar()
+            assert re.fullmatch(r"[A-Z2-9]{6}", codigo)
+            assert not set(codigo) & set("0O1I")
+        assert not set(ALFABETO_CODIGO) & set("0O1I")
+
+    def test_relogio_do_sistema_sem_microssegundos(self):
+        assert RelogioDoSistema().agora().microsecond == 0
 
 
 class TestRotas:
     @pytest.fixture
-    def cliente(self, tmp_path):
+    def relogio(self):
+        return RelogioFixo()
+
+    @pytest.fixture
+    def cliente(self, tmp_path, relogio):
         app = create_app(
             {
                 "TESTING": True,
                 "DATABASE": str(tmp_path / "app.db"),
                 "EMBARALHADOR": EmbaralhadorQueNaoEmbaralha(),
+                "RELOGIO": relogio,
             }
         )
         return app.test_client()
+
+    def test_sala_mostra_codigo_vagas_e_botoes(self, cliente):
+        cliente.post("/perfil", data={"apelido": "bia_cartas"})
+        html = cliente.post(
+            "/partidas", data={"nome": "Sala"}, follow_redirects=True
+        ).get_data(as_text=True)
+        assert re.search(r'id="codigo-sala">[A-Z2-9]{6}<', html)
+        assert "1/10" in html
+        assert "Copiar código" in html and "Compartilhar" in html
+        assert "Iniciar partida" in html
+
+    def test_sala_expirada_volta_ao_lobby_com_aviso(self, cliente, relogio):
+        cliente.post("/perfil", data={"apelido": "bia_cartas"})
+        cliente.post("/partidas", data={"nome": "Sala"})
+        relogio.avancar(30)
+        resposta = cliente.get("/partidas/1", follow_redirects=True)
+        html = resposta.get_data(as_text=True)
+        assert resposta.request.path == "/partidas"
+        assert "30 minutos sem a partida começar" in html
 
     def test_fluxo_completo_ate_a_mesa(self, cliente):
         resposta = cliente.post(

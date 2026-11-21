@@ -1,9 +1,11 @@
-"""HU2 — Como jogador, quero criar uma sala para jogar com a turma."""
+"""HU2 / H03 — Como jogador, quero criar uma sala e compartilhar um
+código, para jogar com meus amigos."""
 
 from domain.partida import Partida
 from use_cases._comum import obter_jogador
 from use_cases.portas import (
     GeradorCodigo,
+    Relogio,
     RepositorioJogadores,
     RepositorioPartidas,
 )
@@ -17,10 +19,12 @@ class CriarPartida:
         partidas: RepositorioPartidas,
         jogadores: RepositorioJogadores,
         gerador_codigo: GeradorCodigo,
+        relogio: Relogio,
     ) -> None:
         self._partidas = partidas
         self._jogadores = jogadores
         self._gerador_codigo = gerador_codigo
+        self._relogio = relogio
 
     def executar(
         self,
@@ -36,6 +40,7 @@ class CriarPartida:
             anfitriao_id=anfitriao.id,
             max_jogadores=max_jogadores,
             privada=privada,
+            criada_em=self._relogio.agora(),
         )
         partida.adicionar_jogador(anfitriao)
         return self._partidas.salvar(partida)

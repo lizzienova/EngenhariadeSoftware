@@ -78,6 +78,11 @@ class RepositorioPartidasSQLite(RepositorioPartidas):
             StatusPartida.AGUARDANDO.value,
         )
 
+    def listar_aguardando(self) -> List[Partida]:
+        return self._buscar_varias(
+            "WHERE status = ?", StatusPartida.AGUARDANDO.value
+        )
+
     def listar_do_jogador(self, jogador_id: int) -> List[Partida]:
         return self._buscar_varias(
             "WHERE id IN (SELECT partida_id FROM participacoes "

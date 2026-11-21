@@ -8,7 +8,7 @@ from domain.carta import Cor
 from domain.jogador import Jogador
 from domain.partida import Participante, Partida, StatusPartida
 from tests.fabricas import num
-from tests.fakes import GeradorCodigoFixo
+from tests.fakes import GeradorCodigoFixo, RelogioFixo
 from use_cases.consultar_historico import ConsultarHistorico
 from use_cases.consultar_partidas import ConsultarLobby, ObterPartida
 from use_cases.criar_partida import CriarPartida
@@ -45,10 +45,10 @@ def turma(jogadores):
 
 class TestConsultarLobby:
     def test_separa_minhas_partidas_das_abertas(
-        self, partidas, jogadores, gerador_codigo, turma
+        self, partidas, jogadores, gerador_codigo, relogio, turma
     ):
         ana, bia, leo = turma
-        criar = CriarPartida(partidas, jogadores, gerador_codigo)
+        criar = CriarPartida(partidas, jogadores, gerador_codigo, relogio)
         minha = criar.executar(bia.id, "Minha")
         publica = criar.executar(ana.id, "Pública")
         criar.executar(leo.id, "Secreta", privada=True)
@@ -62,7 +62,7 @@ class TestObterPartida:
     def test_devolve_a_partida_salva(self, partidas, jogadores):
         ana = jogadores.salvar(Jogador("ana", avatar=2))
         criada = CriarPartida(
-            partidas, jogadores, GeradorCodigoFixo("K7Q2")
+            partidas, jogadores, GeradorCodigoFixo("K7Q2MX"), RelogioFixo()
         ).executar(ana.id, "Sala")
         partida = ObterPartida(partidas).executar(criada.id)
         assert partida == criada

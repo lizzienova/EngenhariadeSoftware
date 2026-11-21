@@ -16,7 +16,11 @@ from infra.repositories.repositorio_jogadores_sqlite import (
 from infra.repositories.repositorio_partidas_sqlite import (
     RepositorioPartidasSQLite,
 )
-from infra.servicos import EmbaralhadorAleatorio, GeradorCodigoAleatorio
+from infra.servicos import (
+    EmbaralhadorAleatorio,
+    GeradorCodigoAleatorio,
+    RelogioDoSistema,
+)
 from use_cases.adicionar_robo import AdicionarRobo
 from use_cases.avisar_duno import AvisarDuno
 from use_cases.comprar_carta import ComprarCarta
@@ -24,11 +28,12 @@ from use_cases.consultar_historico import ConsultarHistorico
 from use_cases.consultar_partidas import ConsultarLobby, ObterPartida
 from use_cases.criar_partida import CriarPartida
 from use_cases.criar_perfil import CriarPerfil
+from use_cases.encerrar_salas_expiradas import EncerrarSalasExpiradas
 from use_cases.entrar_na_partida import EntrarNaPartida, SairDaPartida
 from use_cases.executar_jogadas_dos_robos import ExecutarJogadasDosRobos
 from use_cases.iniciar_partida import IniciarPartida
 from use_cases.jogar_carta import JogarCarta
-from use_cases.portas import GeradorCodigo
+from use_cases.portas import GeradorCodigo, Relogio
 
 
 @dataclass(frozen=True)
@@ -46,12 +51,14 @@ class CasosDeUso:
     consultar_lobby: ConsultarLobby
     obter_partida: ObterPartida
     consultar_historico: ConsultarHistorico
+    encerrar_salas_expiradas: EncerrarSalasExpiradas
 
 
 def montar_casos_de_uso(
     caminho_banco: str,
     embaralhador: Optional[Embaralhador] = None,
     gerador_codigo: Optional[GeradorCodigo] = None,
+    relogio: Optional[Relogio] = None,
 ) -> CasosDeUso:
     banco = BancoDeDados(caminho_banco)
     banco.criar_tabelas()
@@ -59,21 +66,25 @@ def montar_casos_de_uso(
     partidas = RepositorioPartidasSQLite(banco)
     embaralhador = embaralhador or EmbaralhadorAleatorio()
     gerador_codigo = gerador_codigo or GeradorCodigoAleatorio()
+    relogio = relogio or RelogioDoSistema()
 
     return CasosDeUso(
         criar_perfil=CriarPerfil(jogadores),
-        criar_partida=CriarPartida(partidas, jogadores, gerador_codigo),
+        criar_partida=CriarPartida(
+            partidas, jogadores, gerador_codigo, relogio
+        ),
         entrar_na_partida=EntrarNaPartida(partidas, jogadores),
         sair_da_partida=SairDaPartida(partidas),
         adicionar_robo=AdicionarRobo(partidas, jogadores),
-        iniciar_partida=IniciarPartida(partidas, embaralhador),
-        jogar_carta=JogarCarta(partidas, embaralhador),
+        iniciar_partida=IniciarPartida(partidas, embaralhador, relogio),
+        jogar_carta=JogarCarta(partidas, embaralhador, relogio),
         comprar_carta=ComprarCarta(partidas, embaralhador),
         avisar_duno=AvisarDuno(partidas),
         executar_jogadas_dos_robos=ExecutarJogadasDosRobos(
-            partidas, embaralhador, EstrategiaRoboSimples()
+            partidas, embaralhador, EstrategiaRoboSimples(), relogio
         ),
         consultar_lobby=ConsultarLobby(partidas),
         obter_partida=ObterPartida(partidas),
         consultar_historico=ConsultarHistorico(partidas, jogadores),
+        encerrar_salas_expiradas=EncerrarSalasExpiradas(partidas, relogio),
     )

@@ -12,7 +12,7 @@
       <form class="form-codigo" method="post" action="{{ url_for('lobby.entrar_por_codigo') }}">
         <div class="campo" style="gap: 6px;">
           <label for="codigo" style="font-size: 12px;">Código da sala</label>
-          <input id="codigo" name="codigo" type="text" placeholder="K7Q2" maxlength="8" required>
+          <input id="codigo" name="codigo" type="text" placeholder="K7Q2MX" maxlength="6" autocapitalize="characters" autocomplete="off" required>
         </div>
         <button class="btn btn--contorno" type="submit">Entrar</button>
       </form>
@@ -76,7 +76,7 @@
         <label for="max_jogadores">Máximo de jogadores</label>
         <select id="max_jogadores" name="max_jogadores">
           {% for n in tela.opcoes_max %}
-          <option value="{{ n }}"{% if n == 4 %} selected{% endif %}>{{ n }}</option>
+          <option value="{{ n }}"{% if loop.last %} selected{% endif %}>{{ n }}</option>
           {% endfor %}
         </select>
       </div>

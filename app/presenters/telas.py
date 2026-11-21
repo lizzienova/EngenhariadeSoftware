@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from typing import List, Optional
 
 from app.presenters.avatares import AvatarVM, avatar_vm
-from domain.partida import Partida, StatusPartida
+from domain.partida import TEMPO_PARA_EXPIRAR, Partida, StatusPartida
 from domain.regras import Regras
 from use_cases.consultar_partidas import Lobby
 
@@ -96,6 +96,7 @@ class SalaVM:
     min_jogadores: int
     cartas_iniciais: int
     penalidade_sem_duno: int
+    minutos_para_expirar: int
 
 
 def apresentar_sala(partida: Partida, jogador_id: int) -> SalaVM:
@@ -128,6 +129,7 @@ def apresentar_sala(partida: Partida, jogador_id: int) -> SalaVM:
         min_jogadores=regras.min_jogadores,
         cartas_iniciais=regras.cartas_iniciais,
         penalidade_sem_duno=regras.penalidade_sem_duno,
+        minutos_para_expirar=int(TEMPO_PARA_EXPIRAR.total_seconds() // 60),
     )
 
 

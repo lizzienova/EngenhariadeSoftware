@@ -1,3 +1,5 @@
+from datetime import datetime, timedelta
+
 import pytest
 
 from domain.baralho import Embaralhador
@@ -69,6 +71,68 @@ class TestSalaDeEspera:
         partida = sala(4, "ana", "bia")
         partida.remover_jogador(1)
         assert partida.anfitriao_id == 2
+
+
+CRIADA = datetime(2026, 11, 21, 10, 0)
+
+
+class TestExpiracao:
+    def _sala(self):
+        partida = sala(4, "ana", "bia")
+        partida.criada_em = CRIADA
+        return partida
+
+    def test_29_minutos_nao_expira(self):
+        partida = self._sala()
+        assert not partida.expirada(CRIADA + timedelta(minutes=29))
+        assert not partida.expirar(CRIADA + timedelta(minutes=29))
+        assert partida.status is StatusPartida.AGUARDANDO
+
+    def test_30_minutos_expira(self):
+        partida = self._sala()
+        agora = CRIADA + timedelta(minutes=30)
+        assert partida.expirar(agora)
+        assert partida.status is StatusPartida.EXPIRADA
+        assert partida.finalizada_em == agora
+        assert "expirou" in partida.lances[-1].texto
+
+    def test_partida_iniciada_nunca_expira(self):
+        partida = self._sala()
+        partida.iniciar(1, EMB, CRIADA + timedelta(minutes=10))
+        assert not partida.expirada(CRIADA + timedelta(hours=5))
+
+    def test_sem_horario_de_criacao_nao_expira(self):
+        partida = sala(4, "ana")
+        assert not partida.expirada(CRIADA + timedelta(days=1))
+
+    def test_sala_expirada_nao_aceita_jogador_nem_inicia(self):
+        partida = self._sala()
+        partida.expirar(CRIADA + timedelta(minutes=30))
+        with pytest.raises(EstadoInvalido, match="expirou"):
+            partida.adicionar_jogador(Jogador("carol", id=3))
+        with pytest.raises(EstadoInvalido, match="expirou"):
+            partida.iniciar(1, EMB)
+
+
+class TestHorarios:
+    def test_iniciar_e_vencer_registram_o_horario_recebido(self):
+        partida = sala(4, "ana", "bia")
+        inicio = datetime(2026, 11, 21, 10, 5)
+        partida.iniciar(1, EMB, inicio)
+        assert partida.iniciada_em == inicio
+
+        ultima = num(Cor.AZUL, 3)
+        partida = partida_em_andamento(
+            [[ultima], [num(Cor.VERDE, 1)]], AZUL_5
+        )
+        fim = datetime(2026, 11, 21, 10, 20)
+        partida.jogar_carta(1, ultima.id, EMB, agora=fim)
+        assert partida.finalizada_em == fim
+
+    def test_sem_horario_o_dominio_nao_inventa_um(self):
+        partida = sala(4, "ana", "bia")
+        partida.iniciar(1, EMB)
+        assert partida.iniciada_em is None
 
 
 class TestIniciar:
@@ -265,11 +329,11 @@ class TestFimDeJogo:
         partida = partida_em_andamento(
             [[carta], [num(Cor.VERDE, 9), num(Cor.VERDE, 8)]], AZUL_5
         )
-        partida.jogar_carta(1, carta.id, EMB)
+        partida.jogar_carta(1, carta.id, EMB, agora=CRIADA)
         assert partida.status is StatusPartida.FINALIZADA
         assert partida.vencedor_id == 1
         assert partida.classificacao()[0].jogador_id == 1
-        assert partida.finalizada_em is not None
+        assert partida.finalizada_em == CRIADA
 
 
 class TestComprar:

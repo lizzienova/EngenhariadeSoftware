@@ -47,14 +47,18 @@ class CodigosPrevisiveis(GeradorCodigo):
     a cada execução."""
 
     def __init__(self):
-        self._fixos = iter(["K7Q2", "M2XD", "Z9FA", "P4TT", "B6RW", "H3NC"])
+        self._fixos = iter(
+            ["K7Q2MX", "M2XDP4", "Z9FAB3", "P4TTH8", "B6RWK2", "H3NCV7"]
+        )
         self._sorteio = random.Random(7)
 
     def gerar(self):
         fixo = next(self._fixos, None)
         if fixo:
             return fixo
-        return "".join(self._sorteio.choice(ALFABETO_CODIGO) for _ in "1234")
+        return "".join(
+            self._sorteio.choice(ALFABETO_CODIGO) for _ in range(6)
+        )
 
 
 def _baralho_com(*especificacoes):

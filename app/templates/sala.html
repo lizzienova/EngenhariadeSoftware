@@ -16,15 +16,22 @@
       {% if tela.privada %}· sala privada{% endif %}
     </p>
   </div>
-  <div class="caixa-codigo">
-    <span class="caixa-codigo__rotulo">Código</span>
-    <span class="caixa-codigo__valor">{{ tela.codigo }}</span>
+  <div class="pilha codigo-sala">
+    <div class="caixa-codigo">
+      <span class="caixa-codigo__rotulo">Código</span>
+      <span class="caixa-codigo__valor" id="codigo-sala">{{ tela.codigo }}</span>
+    </div>
+    <div class="codigo-sala__acoes">
+      <button class="btn btn--contorno" type="button" id="copiar-codigo">Copiar código</button>
+      <button class="btn btn--contorno" type="button" id="compartilhar-codigo">Compartilhar</button>
+    </div>
+    <span class="ajuda codigo-sala__aviso" id="aviso-codigo" role="status" aria-live="polite"></span>
   </div>
 </div>
 
 <div class="colunas">
   <section class="colunas__principal painel">
-    <h2 class="painel__titulo">Jogadores</h2>
+    <h2 class="painel__titulo painel__titulo--contador">Jogadores <span class="contador-vagas" aria-label="{{ tela.jogadores|length }} de {{ tela.max_jogadores }} vagas ocupadas">{{ tela.jogadores|length }}/{{ tela.max_jogadores }}</span></h2>
     <ul class="lista-simples">
       {% for j in tela.jogadores %}
       <li class="jogador-linha">
@@ -54,6 +61,7 @@
           <dt>Esqueceu de avisar "Duno!"</dt><dd>+{{ tela.penalidade_sem_duno }} cartas</dd>
           <dt>Ao comprar do monte</dt><dd>Passa a vez</dd>
           <dt>Regra especial do Duno</dt><dd>[A DEFINIR]</dd>
+          <dt>Sala sem começar expira em</dt><dd>{{ tela.minutos_para_expirar }} min</dd>
         </dl>
       </div>
     </section>
@@ -84,4 +92,30 @@
     </div>
   </aside>
 </div>
+<script>
+  (function () {
+    var codigo = document.getElementById("codigo-sala").textContent.trim();
+    var aviso = document.getElementById("aviso-codigo");
+    function avisar(texto) { aviso.textContent = texto; }
+    function copiar() {
+      if (!navigator.clipboard) {
+        avisar("Não foi possível copiar. O código é " + codigo + ".");
+        return Promise.resolve();
+      }
+      return navigator.clipboard.writeText(codigo).then(
+        function () { avisar("Código " + codigo + " copiado."); },
+        function () { avisar("Não foi possível copiar. O código é " + codigo + "."); }
+      );
+    }
+    document.getElementById("copiar-codigo").addEventListener("click", copiar);
+    document.getElementById("compartilhar-codigo").addEventListener("click", function () {
+      var texto = "Entra na minha sala do Duno! Código: " + codigo;
+      if (navigator.share) {
+        navigator.share({ title: "Duno", text: texto }).catch(function () {});
+      } else {
+        copiar();
+      }
+    });
+  })();
+</script>
 {% endblock %}

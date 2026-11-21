@@ -7,15 +7,19 @@ from domain.carta import Cor
 from domain.excecoes import JogadaInvalida
 from domain.partida import Partida
 from use_cases._comum import obter_partida
-from use_cases.portas import RepositorioPartidas
+from use_cases.portas import Relogio, RepositorioPartidas
 
 
 class JogarCarta:
     def __init__(
-        self, partidas: RepositorioPartidas, embaralhador: Embaralhador
+        self,
+        partidas: RepositorioPartidas,
+        embaralhador: Embaralhador,
+        relogio: Relogio,
     ) -> None:
         self._partidas = partidas
         self._embaralhador = embaralhador
+        self._relogio = relogio
 
     def executar(
         self,
@@ -26,7 +30,11 @@ class JogarCarta:
     ) -> Partida:
         partida = obter_partida(self._partidas, partida_id)
         partida.jogar_carta(
-            jogador_id, carta_id, self._embaralhador, _converter_cor(cor)
+            jogador_id,
+            carta_id,
+            self._embaralhador,
+            _converter_cor(cor),
+            self._relogio.agora(),
         )
         return self._partidas.salvar(partida)
 

@@ -9,6 +9,7 @@ from tests.fakes import GeradorCodigoFixo
 from use_cases.adicionar_robo import AdicionarRobo
 from use_cases.criar_partida import CriarPartida
 from use_cases.criar_perfil import CriarPerfil
+from use_cases.encerrar_salas_expiradas import EncerrarSalasExpiradas
 from use_cases.entrar_na_partida import EntrarNaPartida, SairDaPartida
 from use_cases.excecoes import NaoEncontrado
 from use_cases.iniciar_partida import IniciarPartida
@@ -25,8 +26,8 @@ def bia(jogadores):
 
 
 @pytest.fixture
-def criar(partidas, jogadores, gerador_codigo):
-    return CriarPartida(partidas, jogadores, gerador_codigo)
+def criar(partidas, jogadores, gerador_codigo, relogio):
+    return CriarPartida(partidas, jogadores, gerador_codigo, relogio)
 
 
 class TestCriarPerfil:
@@ -72,21 +73,31 @@ class TestCriarPartida:
     def test_anfitriao_entra_na_sala_criada(self, criar, partidas, ana):
         partida = criar.executar(ana.id, "Duno da turma", 4)
         salva = partidas.buscar_por_id(partida.id)
-        assert salva.codigo == "K7Q2"
+        assert salva.codigo == "K7Q2MX"
         assert salva.anfitriao_id == ana.id
         assert salva.tem_jogador(ana.id)
         assert salva.status is StatusPartida.AGUARDANDO
+
+    def test_registra_o_horario_de_criacao(self, criar, relogio, ana):
+        assert criar.executar(ana.id, "Sala").criada_em == relogio.agora()
+
+    def test_aceita_ate_10_jogadores(self, criar, ana):
+        assert criar.executar(ana.id, "Grande", 10).max_jogadores == 10
+        with pytest.raises(EstadoInvalido, match="de 2 a 10"):
+            criar.executar(ana.id, "Grande demais", 11)
 
     def test_jogador_inexistente(self, criar):
         with pytest.raises(NaoEncontrado):
             criar.executar(999, "Sala")
 
-    def test_codigo_repetido_gera_outro(self, partidas, jogadores, ana):
-        gerador = GeradorCodigoFixo("AAAA", "AAAA", "BBBB")
-        criar = CriarPartida(partidas, jogadores, gerador)
+    def test_codigo_repetido_gera_outro(
+        self, partidas, jogadores, relogio, ana
+    ):
+        gerador = GeradorCodigoFixo("AAAAAA", "AAAAAA", "BBBBBB")
+        criar = CriarPartida(partidas, jogadores, gerador, relogio)
         criar.executar(ana.id, "Primeira")
         segunda = criar.executar(ana.id, "Segunda")
-        assert segunda.codigo == "BBBB"
+        assert segunda.codigo == "BBBBBB"
 
 
 class TestEntrarESairDaSala:
@@ -94,7 +105,7 @@ class TestEntrarESairDaSala:
         self, criar, partidas, jogadores, ana, bia
     ):
         partida = criar.executar(ana.id, "Sala")
-        EntrarNaPartida(partidas, jogadores).executar(bia.id, codigo="k7q2 ")
+        EntrarNaPartida(partidas, jogadores).executar(bia.id, codigo="k7q2mx ")
         assert partidas.buscar_por_id(partida.id).tem_jogador(bia.id)
 
     def test_codigo_inexistente(self, partidas, jogadores, bia):
@@ -154,27 +165,76 @@ class TestAdicionarRobo:
 
 class TestIniciarPartida:
     def test_inicia_e_persiste(
-        self, criar, partidas, jogadores, embaralhador, ana, bia
+        self, criar, partidas, jogadores, embaralhador, relogio, ana, bia
     ):
         partida = criar.executar(ana.id, "Sala")
         EntrarNaPartida(partidas, jogadores).executar(
             bia.id, partida_id=partida.id
         )
-        IniciarPartida(partidas, embaralhador).executar(ana.id, partida.id)
+        relogio.avancar(5)
+        IniciarPartida(partidas, embaralhador, relogio).executar(
+            ana.id, partida.id
+        )
         salva = partidas.buscar_por_id(partida.id)
         assert salva.status is StatusPartida.EM_ANDAMENTO
         assert all(len(p.mao) == 7 for p in salva.participantes)
         assert embaralhador.chamadas == 1
+        assert salva.iniciada_em == relogio.agora()
 
     def test_falha_nao_altera_o_que_esta_salvo(
-        self, criar, partidas, embaralhador, ana
+        self, criar, partidas, embaralhador, relogio, ana
     ):
         partida = criar.executar(ana.id, "Sala")
         with pytest.raises(EstadoInvalido):
-            IniciarPartida(partidas, embaralhador).executar(ana.id, partida.id)
+            IniciarPartida(partidas, embaralhador, relogio).executar(
+                ana.id, partida.id
+            )
         salva = partidas.buscar_por_id(partida.id)
         assert salva.status is StatusPartida.AGUARDANDO
 
-    def test_partida_inexistente(self, partidas, embaralhador):
+    def test_partida_inexistente(self, partidas, embaralhador, relogio):
         with pytest.raises(NaoEncontrado):
-            IniciarPartida(partidas, embaralhador).executar(1, 42)
+            IniciarPartida(partidas, embaralhador, relogio).executar(1, 42)
+
+
+class TestEncerrarSalasExpiradas:
+    def test_encerra_so_depois_de_30_minutos(
+        self, criar, partidas, relogio, ana
+    ):
+        partida = criar.executar(ana.id, "Sala")
+        encerrar = EncerrarSalasExpiradas(partidas, relogio)
+
+        relogio.avancar(29)
+        assert encerrar.executar() == []
+        status = partidas.buscar_por_id(partida.id).status
+        assert status is StatusPartida.AGUARDANDO
+
+        relogio.avancar(1)
+        assert [p.id for p in encerrar.executar()] == [partida.id]
+        status = partidas.buscar_por_id(partida.id).status
+        assert status is StatusPartida.EXPIRADA
+
+    def test_sala_com_partida_iniciada_nao_e_encerrada(
+        self, criar, partidas, jogadores, embaralhador, relogio, ana, bia
+    ):
+        partida = criar.executar(ana.id, "Sala")
+        EntrarNaPartida(partidas, jogadores).executar(
+            bia.id, partida_id=partida.id
+        )
+        IniciarPartida(partidas, embaralhador, relogio).executar(
+            ana.id, partida.id
+        )
+        relogio.avancar(60)
+        assert EncerrarSalasExpiradas(partidas, relogio).executar() == []
+
+    def test_sala_expirada_some_do_lobby_e_recusa_entrada(
+        self, criar, partidas, jogadores, relogio, ana, bia
+    ):
+        partida = criar.executar(ana.id, "Sala")
+        relogio.avancar(30)
+        EncerrarSalasExpiradas(partidas, relogio).executar()
+        assert partidas.listar_abertas() == []
+        with pytest.raises(EstadoInvalido, match="expirou"):
+            EntrarNaPartida(partidas, jogadores).executar(
+                bia.id, codigo=partida.codigo
+            )

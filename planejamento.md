@@ -322,7 +322,7 @@ Pontos de atenção:
 
 ---
 
-### Etapa 3 — H03 Criar sala privada com código (3 pts)
+### Etapa 3 — H03 Criar sala privada com código (3 pts) ✅ concluída
 
 **Muda:** `infra/servicos.py` (código de 6), nova porta `Relogio`,
 `Partida` (expiração), use case novo `EncerrarSalasExpiradas`, template da

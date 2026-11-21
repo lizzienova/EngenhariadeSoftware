@@ -2,12 +2,14 @@
 isolados da infraestrutura (sem SQLite, sem Flask, sem aleatoriedade)."""
 
 import copy
+from datetime import datetime, timedelta
 from itertools import count, cycle
 
 from domain.baralho import Embaralhador
 from domain.partida import StatusPartida
 from use_cases.portas import (
     GeradorCodigo,
+    Relogio,
     RepositorioJogadores,
     RepositorioPartidas,
 )
@@ -69,6 +71,13 @@ class RepositorioPartidasEmMemoria(RepositorioPartidas):
             and not p.esta_cheia
         ]
 
+    def listar_aguardando(self):
+        return [
+            copy.deepcopy(p)
+            for p in self._dados.values()
+            if p.status is StatusPartida.AGUARDANDO
+        ]
+
     def listar_do_jogador(self, jogador_id):
         return [
             copy.deepcopy(p)
@@ -96,7 +105,20 @@ class EmbaralhadorQueNaoEmbaralha(Embaralhador):
 
 class GeradorCodigoFixo(GeradorCodigo):
     def __init__(self, *codigos):
-        self._codigos = cycle(codigos or ("TEST",))
+        self._codigos = cycle(codigos or ("TESTE1",))
 
     def gerar(self):
         return next(self._codigos)
+
+
+class RelogioFixo(Relogio):
+    """Relógio parado, que só anda quando o teste manda."""
+
+    def __init__(self, inicio=datetime(2026, 11, 21, 10, 0)):
+        self._agora = inicio
+
+    def agora(self):
+        return self._agora
+
+    def avancar(self, minutos):
+        self._agora += timedelta(minutes=minutos)
