@@ -78,4 +78,12 @@
   }
 
   abrirCanal();
+
+  // H20: quando sai um 9, a tela recarrega ao fim do tempo para bater, e o
+  // servidor fecha a janela (quem não bateu compra uma carta).
+  var janela = document.querySelector("[data-janela-segundos]");
+  if (janela) {
+    var segundos = Number(janela.getAttribute("data-janela-segundos"));
+    setTimeout(recarregar, (segundos + 0.5) * 1000);
+  }
 })();

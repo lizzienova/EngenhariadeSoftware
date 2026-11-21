@@ -5,6 +5,7 @@ from typing import List
 
 from domain.partida import Partida, StatusPartida
 from use_cases._comum import obter_partida
+from use_cases.excecoes import NaoEncontrado
 from use_cases.portas import RepositorioPartidas
 
 
@@ -40,3 +41,11 @@ class ObterPartida:
 
     def executar(self, partida_id: int) -> Partida:
         return obter_partida(self._partidas, partida_id)
+
+    def por_codigo(self, codigo: str) -> Partida:
+        """Localiza a sala pelo código (sem diferenciar maiúsculas)."""
+        codigo = (codigo or "").strip().upper()
+        partida = self._partidas.buscar_por_codigo(codigo) if codigo else None
+        if partida is None:
+            raise NaoEncontrado("Sala não encontrada")
+        return partida

@@ -51,3 +51,36 @@ def test_mesa_mostra_a_compra_acumulada_e_o_botao_com_o_total():
 
     do_outro = apresentar_mesa(partida, jogador_id=1)
     assert "Aguardando jogador2 responder ou comprar" in do_outro.mensagem
+
+
+def test_mesa_na_janela_do_nove_pede_para_bater():
+    partida = partida_em_andamento(
+        [[num(Cor.AZUL, 1)], [num(Cor.VERDE, 7)]], num(Cor.AZUL, 9), vez=1
+    )
+    partida.regras = RegrasDaCasa()
+    partida.janela_nove_aberta = True
+    partida.bateram = [2]
+
+    minha = apresentar_mesa(partida, jogador_id=1)
+    assert minha.janela_nove_aberta and not minha.ja_bati
+    assert minha.segundos_para_bater == 5
+    assert "Bata na mesa" in minha.mensagem
+    assert not any(c.jogavel for c in minha.mao)
+
+    do_outro = apresentar_mesa(partida, jogador_id=2)
+    assert do_outro.ja_bati
+    assert "já bateu" in do_outro.mensagem
+
+
+def test_mesa_marca_as_cartas_que_podem_cortar():
+    identica = num(Cor.AZUL, 5)
+    partida = partida_em_andamento(
+        [[num(Cor.VERDE, 1)], [identica, num(Cor.VERDE, 2)]],
+        num(Cor.AZUL, 5),
+    )
+    partida.regras = RegrasDaCasa()
+
+    mesa = apresentar_mesa(partida, jogador_id=2)
+
+    assert mesa.pode_cortar
+    assert [c.id for c in mesa.mao if c.cortavel] == [identica.id]

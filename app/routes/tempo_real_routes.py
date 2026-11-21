@@ -57,4 +57,5 @@ def canal(ws, partida_id: int):
 
 
 def _sinalizar(jogador_id: int, partida_id: int) -> int:
-    return casos().sinalizar_presenca.executar(jogador_id, partida_id)
+    with current_app.extensions["duno_travas"].da_sala(partida_id):
+        return casos().sinalizar_presenca.executar(jogador_id, partida_id)

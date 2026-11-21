@@ -12,7 +12,12 @@ from flask import (
 
 from app.presenters.mesa import apresentar_escolha_de_cor, apresentar_mesa
 from app.presenters.telas import apresentar_fim, apresentar_sala
-from app.routes._apoio import casos, jogador_id, login_obrigatorio
+from app.routes._apoio import (
+    casos,
+    jogador_id,
+    login_obrigatorio,
+    uma_acao_por_vez_na_sala,
+)
 from domain.excecoes import EstadoInvalido, JogadaInvalida
 from use_cases.excecoes import NaoEncontrado
 from domain.partida import StatusPartida
@@ -26,8 +31,10 @@ def _voltar(partida_id: int):
 
 @bp.get("")
 @login_obrigatorio
+@uma_acao_por_vez_na_sala
 def ver(partida_id: int):
     casos().encerrar_salas_expiradas.executar()
+    casos().resolver_janela_do_nove.executar(partida_id)
     partida = casos().executar_jogadas_dos_robos.executar(partida_id)
     eu = jogador_id()
     if partida.status is StatusPartida.EXPIRADA:
@@ -47,6 +54,7 @@ def ver(partida_id: int):
 
 @bp.get("/versao")
 @login_obrigatorio
+@uma_acao_por_vez_na_sala
 def versao(partida_id: int):
     """EN01: a tela consulta a versão a cada segundo; a consulta também
     é o sinal de presença. Só quem está na sala pode consultar."""
@@ -63,6 +71,7 @@ def versao(partida_id: int):
 
 @bp.post("/entrar")
 @login_obrigatorio
+@uma_acao_por_vez_na_sala
 def entrar(partida_id: int):
     casos().encerrar_salas_expiradas.executar()
     casos().entrar_na_partida.executar(jogador_id(), partida_id=partida_id)
@@ -71,6 +80,7 @@ def entrar(partida_id: int):
 
 @bp.post("/sair")
 @login_obrigatorio
+@uma_acao_por_vez_na_sala
 def sair(partida_id: int):
     casos().sair_da_partida.executar(jogador_id(), partida_id)
     return redirect(url_for("lobby.index"))
@@ -78,6 +88,7 @@ def sair(partida_id: int):
 
 @bp.post("/robos")
 @login_obrigatorio
+@uma_acao_por_vez_na_sala
 def adicionar_robo(partida_id: int):
     casos().adicionar_robo.executar(jogador_id(), partida_id)
     return _voltar(partida_id)
@@ -85,6 +96,7 @@ def adicionar_robo(partida_id: int):
 
 @bp.post("/iniciar")
 @login_obrigatorio
+@uma_acao_por_vez_na_sala
 def iniciar(partida_id: int):
     casos().iniciar_partida.executar(jogador_id(), partida_id)
     return _voltar(partida_id)
@@ -92,6 +104,7 @@ def iniciar(partida_id: int):
 
 @bp.post("/jogar")
 @login_obrigatorio
+@uma_acao_por_vez_na_sala
 def jogar(partida_id: int):
     carta_id = request.form.get("carta_id", type=int)
     cor = request.form.get("cor")
@@ -109,6 +122,7 @@ def jogar(partida_id: int):
 
 @bp.get("/escolher-cor")
 @login_obrigatorio
+@uma_acao_por_vez_na_sala
 def escolher_cor(partida_id: int):
     partida = casos().obter_partida.executar(partida_id)
     carta_id = request.args.get("carta", type=int)
@@ -118,13 +132,34 @@ def escolher_cor(partida_id: int):
 
 @bp.post("/comprar")
 @login_obrigatorio
+@uma_acao_por_vez_na_sala
 def comprar(partida_id: int):
     casos().comprar_carta.executar(jogador_id(), partida_id)
     return _voltar(partida_id)
 
 
+@bp.post("/cortar")
+@login_obrigatorio
+@uma_acao_por_vez_na_sala
+def cortar(partida_id: int):
+    carta_id = request.form.get("carta_id", type=int)
+    if carta_id is None:
+        raise JogadaInvalida("Selecione a carta idêntica para cortar.")
+    casos().cortar_carta.executar(jogador_id(), partida_id, carta_id)
+    return _voltar(partida_id)
+
+
+@bp.post("/bater")
+@login_obrigatorio
+@uma_acao_por_vez_na_sala
+def bater(partida_id: int):
+    casos().bater_na_mesa.executar(jogador_id(), partida_id)
+    return _voltar(partida_id)
+
+
 @bp.post("/duno")
 @login_obrigatorio
+@uma_acao_por_vez_na_sala
 def avisar_duno(partida_id: int):
     casos().avisar_duno.executar(jogador_id(), partida_id)
     return _voltar(partida_id)

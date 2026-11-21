@@ -699,7 +699,31 @@ cobrindo fluxo principal, resposta inválida e jogador sem resposta.
 
 ---
 
-### Etapa 8b — F06 Regras de reação: corte e 9 (EN04, H19, H20)
+### Etapa 8b — F06 Regras de reação: corte e 9 (EN04, H19, H20) ✅ concluída
+
+**Decisões tomadas antes de implementar (21/11/2026):**
+
+| Pergunta | Decisão |
+| -------- | ------- |
+| Tempo para bater no 9 | 5 segundos. |
+| Quem compra se alguém não bate | Cada um que não bateu compra 1; se todos bateram, só o último compra 1. |
+| Corte na janela do 9 | Só depois de bater na mesa. |
+| Corte com +2 acumulado | Vale com +2 idêntico, e o valor soma. |
+| Como garantir a ordem de chegada (EN04) | Trava por sala. |
+
+**Como ficou:** `Partida.cortar` é separado de `jogar_carta` (a
+validação de vez das jogadas normais não mudou) e `RegrasDaCasa` decide
+o que corta. A janela do 9 segura a partida até todos baterem ou o
+tempo acabar; os robôs batem na hora, e a tela recarrega ao fim do
+tempo para o servidor fechar a janela. A trava por sala
+(`app/travas.py`) envolve as rotas da partida e o canal WebSocket; o
+teste com 4 batidas simultâneas falha sem ela (10 de 10 execuções) e
+passa com ela.
+
+**Riscos que continuam:** a trava vale num processo (como o WebSocket);
+a expiração de salas, que mexe em várias salas de uma vez, não passa
+pela trava de cada sala, o que deixa uma janela pequena de conflito no
+minuto em que uma sala expira.
 
 **Depende de:** Etapa 6b (WebSocket). As duas regras dependem de saber
 quem agiu primeiro ou por último; com polling de 1 s a disputa seria

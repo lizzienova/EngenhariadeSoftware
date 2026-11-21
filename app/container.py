@@ -27,10 +27,12 @@ from infra.servicos import (
 )
 from use_cases.adicionar_robo import AdicionarRobo
 from use_cases.avisar_duno import AvisarDuno
+from use_cases.bater_na_mesa import BaterNaMesa, ResolverJanelaDoNove
 from use_cases.comprar_carta import ComprarCarta
 from use_cases.consultar_historico import ConsultarHistorico
 from use_cases.consultar_partidas import ConsultarLobby, ObterPartida
 from use_cases.criar_partida import CriarPartida
+from use_cases.cortar_carta import CortarCarta
 from use_cases.criar_perfil import CriarPerfil
 from use_cases.encerrar_salas_expiradas import EncerrarSalasExpiradas
 from use_cases.entrar_na_partida import EntrarNaPartida, SairDaPartida
@@ -64,6 +66,9 @@ class CasosDeUso:
     consultar_historico: ConsultarHistorico
     encerrar_salas_expiradas: EncerrarSalasExpiradas
     sinalizar_presenca: SinalizarPresenca
+    cortar_carta: CortarCarta
+    bater_na_mesa: BaterNaMesa
+    resolver_janela_do_nove: ResolverJanelaDoNove
 
 
 def montar_casos_de_uso(
@@ -107,6 +112,11 @@ def montar_casos_de_uso(
         consultar_historico=ConsultarHistorico(partidas, jogadores),
         encerrar_salas_expiradas=EncerrarSalasExpiradas(partidas, relogio),
         sinalizar_presenca=SinalizarPresenca(partidas, relogio),
+        cortar_carta=CortarCarta(partidas, embaralhador, relogio),
+        bater_na_mesa=BaterNaMesa(partidas, embaralhador, relogio),
+        resolver_janela_do_nove=ResolverJanelaDoNove(
+            partidas, embaralhador, relogio
+        ),
     )
 
 

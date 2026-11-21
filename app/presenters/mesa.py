@@ -44,11 +44,16 @@ class MesaVM:
     versao: int
     compra_acumulada: int
     texto_comprar: str
+    janela_nove_aberta: bool
+    ja_bati: bool
+    segundos_para_bater: int
+    pode_cortar: bool
 
 
 def apresentar_mesa(partida: Partida, jogador_id: int) -> MesaVM:
     eu = partida.participante(jogador_id)
     jogaveis = partida.cartas_jogaveis(jogador_id)
+    cortaveis = partida.cartas_cortaveis(jogador_id)
     minha_vez = partida.eh_vez_de(jogador_id)
     da_vez = partida.participante_da_vez
     embaixo = partida.descarte[-2] if len(partida.descarte) > 1 else None
@@ -61,7 +66,10 @@ def apresentar_mesa(partida: Partida, jogador_id: int) -> MesaVM:
         oponentes=[
             _oponente(partida, p) for p in _oponentes_em_ordem(partida, eu)
         ],
-        mao=[apresentar_carta(c, c.id in jogaveis) for c in eu.mao],
+        mao=[
+            apresentar_carta(c, c.id in jogaveis, c.id in cortaveis)
+            for c in eu.mao
+        ],
         topo=apresentar_carta(partida.topo),
         cor_embaixo=apresentar_carta(embaixo).cor if embaixo else None,
         cor_atual=partida.cor_atual.value,
@@ -70,7 +78,9 @@ def apresentar_mesa(partida: Partida, jogador_id: int) -> MesaVM:
         vez_de="Você" if minha_vez else da_vez.apelido,
         minha_vez=minha_vez,
         monte=len(partida.monte),
-        mensagem=_mensagem(partida, minha_vez, bool(jogaveis), da_vez),
+        mensagem=_mensagem(
+            partida, minha_vez, bool(jogaveis), da_vez, jogador_id
+        ),
         lances=list(reversed(partida.lances))[:LANCES_VISIVEIS],
         versao=partida.versao,
         compra_acumulada=partida.compra_acumulada,
@@ -79,6 +89,12 @@ def apresentar_mesa(partida: Partida, jogador_id: int) -> MesaVM:
             if partida.compra_acumulada
             else "Comprar carta"
         ),
+        janela_nove_aberta=partida.janela_nove_aberta,
+        ja_bati=jogador_id in partida.bateram,
+        segundos_para_bater=int(
+            partida.regras.tempo_para_bater.total_seconds()
+        ),
+        pode_cortar=bool(cortaveis),
     )
 
 
@@ -113,7 +129,11 @@ def _oponente(partida: Partida, participante: Participante) -> OponenteVM:
     )
 
 
-def _mensagem(partida, minha_vez, tem_jogada, da_vez) -> str:
+def _mensagem(partida, minha_vez, tem_jogada, da_vez, jogador_id) -> str:
+    if partida.janela_nove_aberta:
+        if jogador_id in partida.bateram:
+            return "Você já bateu na mesa. Aguardando os outros…"
+        return "Saiu um 9! Bata na mesa antes que o tempo acabe."
     acumulada = partida.compra_acumulada
     if acumulada and not minha_vez:
         return (

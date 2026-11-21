@@ -85,6 +85,10 @@ class Partida:
     # e o índice de quem passou a compra para ele (alvo do inverter).
     compra_acumulada: int = 0
     quem_passou_compra: Optional[int] = None
+    # F06: janela do 9 aberta (quando abriu) e quem já bateu, em ordem.
+    janela_nove_aberta: bool = False
+    janela_nove_aberta_em: Optional[datetime] = None
+    bateram: List[int] = field(default_factory=list)
     criada_em: Optional[datetime] = None
     iniciada_em: Optional[datetime] = None
     finalizada_em: Optional[datetime] = None
@@ -151,8 +155,25 @@ class Partida:
             )
         return self.regras.pode_jogar(carta, self.topo, self.cor_atual)
 
+    def pode_cortar(self, carta: Carta) -> bool:
+        return self.regras.pode_cortar(
+            carta, self.topo, bool(self.compra_acumulada)
+        )
+
+    def cartas_cortaveis(self, jogador_id: int) -> Set[int]:
+        """Cartas com que o jogador pode cortar agora, fora da vez."""
+        if (
+            self.status is not StatusPartida.EM_ANDAMENTO
+            or not self.regras.permite_corte
+            or self.eh_vez_de(jogador_id)
+            or (self.janela_nove_aberta and jogador_id not in self.bateram)
+        ):
+            return set()
+        mao = self.participante(jogador_id).mao
+        return {carta.id for carta in mao if self.pode_cortar(carta)}
+
     def cartas_jogaveis(self, jogador_id: int) -> Set[int]:
-        if not self.eh_vez_de(jogador_id):
+        if not self.eh_vez_de(jogador_id) or self.janela_nove_aberta:
             return set()
         mao = self.participante(jogador_id).mao
         return {carta.id for carta in mao if self.pode_jogar(carta)}
@@ -296,6 +317,9 @@ class Partida:
         cor_escolhida: Optional[Cor] = None,
         agora: Optional[datetime] = None,
     ) -> Carta:
+        if agora is not None:
+            self.resolver_janela_do_nove(agora, embaralhador)
+        self._exigir_janela_fechada()
         participante = self._exigir_vez(jogador_id)
         carta = participante.carta(carta_id)
         if not self.pode_jogar(carta):
@@ -319,13 +343,84 @@ class Partida:
         if carta.eh_curinga:
             texto += f" → {self.cor_atual.nome}"
         self._registrar(texto)
-
-        if not participante.mao:
-            self._finalizar(participante, agora)
-            return carta
-        self._verificar_duno(participante, embaralhador)
-        self._aplicar_efeito(carta, embaralhador)
+        self._depois_de_descartar(participante, carta, embaralhador, agora)
         return carta
+
+    def cortar(
+        self,
+        jogador_id: int,
+        carta_id: int,
+        embaralhador: Embaralhador,
+        agora: Optional[datetime] = None,
+    ) -> Carta:
+        """H19: joga fora da vez uma carta idêntica à do topo.
+
+        O efeito vale como se quem cortou tivesse jogado, e o turno segue
+        a partir de quem cortou (decisão 5). Na janela do 9, só corta quem
+        já bateu na mesa.
+        """
+        self._exigir_status(
+            StatusPartida.EM_ANDAMENTO, "A partida não está em andamento."
+        )
+        if not self.regras.permite_corte:
+            raise JogadaInvalida("O corte não vale nas regras desta sala.")
+        if agora is not None:
+            self.resolver_janela_do_nove(agora, embaralhador)
+        participante = self.participante(jogador_id)
+        if self.eh_vez_de(jogador_id):
+            raise JogadaInvalida("Na sua vez, jogue a carta normalmente.")
+        if self.janela_nove_aberta and jogador_id not in self.bateram:
+            raise JogadaInvalida("Bata na mesa antes de cortar.")
+        carta = participante.carta(carta_id)
+        if not self.pode_cortar(carta):
+            raise JogadaInvalida(
+                f"{carta.nome} não é idêntica a {self.topo.nome}: "
+                "para cortar, a carta precisa ter a mesma cor e o mesmo "
+                "valor."
+            )
+
+        participante.mao.remove(carta)
+        self.descarte.append(carta)
+        self.cor_atual = carta.cor
+        self.vez = self.participantes.index(participante)
+        self._registrar(f"{participante.apelido} cortou com {carta.nome}")
+        self._depois_de_descartar(participante, carta, embaralhador, agora)
+        return carta
+
+    # ----------------------------------------------------------------
+    # Bater na mesa quando sai um 9 (H20)
+    # ----------------------------------------------------------------
+    def bater_na_mesa(
+        self,
+        jogador_id: int,
+        embaralhador: Embaralhador,
+        agora: Optional[datetime] = None,
+    ) -> None:
+        self._exigir_status(
+            StatusPartida.EM_ANDAMENTO, "A partida não está em andamento."
+        )
+        participante = self.participante(jogador_id)
+        if agora is not None:
+            self.resolver_janela_do_nove(agora, embaralhador)
+        if not self.janela_nove_aberta:
+            raise JogadaInvalida("Não há um 9 esperando batida na mesa.")
+        if jogador_id in self.bateram:
+            return
+        self.bateram.append(jogador_id)
+        self._registrar(f"{participante.apelido} bateu na mesa")
+        if len(self.bateram) == len(self.participantes):
+            self._fechar_janela_do_nove(embaralhador)
+
+    def resolver_janela_do_nove(
+        self, agora: datetime, embaralhador: Embaralhador
+    ) -> bool:
+        """Fecha a janela do 9 se o tempo acabou; diz se fechou."""
+        if not self.janela_nove_aberta or self.janela_nove_aberta_em is None:
+            return False
+        if agora - self.janela_nove_aberta_em < self.regras.tempo_para_bater:
+            return False
+        self._fechar_janela_do_nove(embaralhador)
+        return True
 
     def comprar_carta(
         self, jogador_id: int, embaralhador: Embaralhador
@@ -333,6 +428,7 @@ class Partida:
         """Compra uma carta e passa a vez (regra provisória).
 
         Com compra acumulada (F04), compra o total e perde a vez."""
+        self._exigir_janela_fechada()
         participante = self._exigir_vez(jogador_id)
         if self.compra_acumulada:
             total = self.compra_acumulada
@@ -418,6 +514,59 @@ class Partida:
             self._fazer_proximo_comprar(4, embaralhador)
         else:
             self._avancar(1)
+
+    def _depois_de_descartar(
+        self,
+        participante: Participante,
+        carta: Carta,
+        embaralhador: Embaralhador,
+        agora: Optional[datetime],
+    ) -> None:
+        if not participante.mao:
+            self._finalizar(participante, agora)
+            return
+        self._verificar_duno(participante, embaralhador)
+        self._aplicar_efeito(carta, embaralhador)
+        if self.regras.bate_no_nove and carta.numero == 9:
+            self._abrir_janela_do_nove(agora)
+
+    def _abrir_janela_do_nove(self, agora: Optional[datetime]) -> None:
+        """Todos precisam bater na mesa; os robôs batem na hora."""
+        self.janela_nove_aberta = True
+        self.janela_nove_aberta_em = agora
+        self.bateram = []
+        self._registrar("Saiu um 9: todos batem na mesa!")
+        for robo in (p for p in self.participantes if p.robo):
+            self.bateram.append(robo.jogador_id)
+            self._registrar(f"{robo.apelido} bateu na mesa")
+
+    def _fechar_janela_do_nove(self, embaralhador: Embaralhador) -> None:
+        """Decisão 4: o último a bater compra 1; quem não bateu dentro do
+        tempo também compra 1 (cada um)."""
+        faltaram = [
+            p for p in self.participantes if p.jogador_id not in self.bateram
+        ]
+        if faltaram:
+            penalizados = faltaram
+        else:
+            penalizados = [self.participante(self.bateram[-1])]
+        self.janela_nove_aberta = False
+        self.janela_nove_aberta_em = None
+        self.bateram = []
+        quantidade = self.regras.penalidade_bater
+        for participante in penalizados:
+            self._comprar_para(participante, quantidade, embaralhador)
+            motivo = "não bateu na mesa" if faltaram else "bateu por último"
+            self._registrar(
+                f"{participante.apelido} {motivo} e comprou {quantidade}"
+            )
+
+    def _exigir_janela_fechada(self) -> None:
+        if self.janela_nove_aberta:
+            raise EstadoInvalido(
+                "Saiu um 9: todos precisam bater na mesa antes da próxima "
+                "jogada."
+            )
 
     def _responde_ou_acumula(self, carta: Carta) -> bool:
         """F04: efeitos com acúmulo de compra; diz se tratou a carta."""

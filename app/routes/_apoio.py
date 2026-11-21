@@ -15,6 +15,18 @@ def jogador_id() -> int:
     return session["jogador_id"]
 
 
+def uma_acao_por_vez_na_sala(view):
+    """EN04: serializa as ações de cada sala (ver app/travas.py)."""
+
+    @wraps(view)
+    def _envolvida(*args, **kwargs):
+        travas = current_app.extensions["duno_travas"]
+        with travas.da_sala(kwargs["partida_id"]):
+            return view(*args, **kwargs)
+
+    return _envolvida
+
+
 def login_obrigatorio(view):
     @wraps(view)
     def _envolvida(*args, **kwargs):

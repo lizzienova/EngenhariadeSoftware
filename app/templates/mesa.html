@@ -55,21 +55,33 @@
         {{ erros[0] if erros else mesa.mensagem }}
       </div>
 
+      {% if mesa.janela_nove_aberta and not mesa.ja_bati %}
+      <form method="post" action="{{ url_for('partida.bater', partida_id=mesa.partida_id) }}" class="bater-na-mesa" data-janela-segundos="{{ mesa.segundos_para_bater }}">
+        <button class="btn btn--duno btn--g" type="submit">Bater na mesa</button>
+        <span class="legenda-mesa">Você tem {{ mesa.segundos_para_bater }} segundos.</span>
+      </form>
+      {% elif mesa.janela_nove_aberta %}
+      <div hidden data-janela-segundos="{{ mesa.segundos_para_bater }}"></div>
+      {% endif %}
+
       <form method="post" action="{{ url_for('partida.jogar', partida_id=mesa.partida_id) }}" aria-label="Sua mão">
         <div class="mao-cabecalho">
           <h2>Sua mão · {{ mesa.mao|length }} {{ "carta" if mesa.mao|length == 1 else "cartas" }}</h2>
           <div class="mao-acoes">
             <button class="btn btn--vazado" type="submit" formaction="{{ url_for('partida.comprar', partida_id=mesa.partida_id) }}"{% if not mesa.minha_vez %} disabled{% endif %}>{{ mesa.texto_comprar }}</button>
             <button class="btn btn--claro" type="submit"{% if not mesa.minha_vez %} disabled{% endif %}>Jogar carta</button>
+            {% if mesa.pode_cortar %}
+            <button class="btn btn--vazado" type="submit" formaction="{{ url_for('partida.cortar', partida_id=mesa.partida_id) }}">Cortar</button>
+            {% endif %}
             <button class="btn btn--duno" type="submit" formaction="{{ url_for('partida.avisar_duno', partida_id=mesa.partida_id) }}">Duno!</button>
           </div>
         </div>
         <div class="mao">
           {% for c in mesa.mao %}
-          <label class="escolha-carta escolha-carta--{{ 'jogavel' if c.jogavel else 'bloqueada' }}">
-            <input type="radio" name="carta_id" value="{{ c.id }}"{% if not c.jogavel %} disabled{% endif %}>
+          <label class="escolha-carta escolha-carta--{{ 'jogavel' if c.jogavel or c.cortavel else 'bloqueada' }}">
+            <input type="radio" name="carta_id" value="{{ c.id }}"{% if not c.jogavel and not c.cortavel %} disabled{% endif %}>
             {{ carta(c) }}
-            <span class="sr-only">{{ c.nome }}{{ ", jogável" if c.jogavel else ", não jogável" }}</span>
+            <span class="sr-only">{{ c.nome }}{{ ", jogável" if c.jogavel else (", pode cortar" if c.cortavel else ", não jogável") }}</span>
           </label>
           {% endfor %}
         </div>

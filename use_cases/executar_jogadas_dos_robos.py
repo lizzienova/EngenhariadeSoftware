@@ -36,6 +36,7 @@ class ExecutarJogadasDosRobos:
     def _vez_de_robo(partida: Partida) -> bool:
         return (
             partida.status is StatusPartida.EM_ANDAMENTO
+            and not partida.janela_nove_aberta
             and partida.participante_da_vez.robo
         )
 

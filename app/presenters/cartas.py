@@ -36,9 +36,12 @@ class CartaVM:
     icone: Optional[str]
     forma: Optional[str]
     jogavel: bool = False
+    cortavel: bool = False
 
 
-def apresentar_carta(carta: Carta, jogavel: bool = False) -> CartaVM:
+def apresentar_carta(
+    carta: Carta, jogavel: bool = False, cortavel: bool = False
+) -> CartaVM:
     if carta.tipo is TipoCarta.NUMERO:
         texto = str(carta.numero)
     else:
@@ -53,4 +56,5 @@ def apresentar_carta(carta: Carta, jogavel: bool = False) -> CartaVM:
         icone=icone,
         forma=FORMAS.get(carta.cor),
         jogavel=jogavel,
+        cortavel=cortavel,
     )

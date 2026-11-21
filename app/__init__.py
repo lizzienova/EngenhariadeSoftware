@@ -12,6 +12,7 @@ from app.container import (
     montar_casos_de_uso,
 )
 from app.presenters.avatares import avatar_vm
+from app.travas import TravasPorSala
 from app.routes import registrar_rotas
 from domain.excecoes import ErroDominio
 from use_cases.excecoes import NaoEncontrado
@@ -43,6 +44,7 @@ def create_app(config: Optional[dict] = None) -> Flask:
         criar_notificador_tempo_real()
     )
     app.extensions["duno_canais"] = notificador
+    app.extensions["duno_travas"] = TravasPorSala()
 
     app.extensions["duno"] = montar_casos_de_uso(
         app.config["DATABASE"],

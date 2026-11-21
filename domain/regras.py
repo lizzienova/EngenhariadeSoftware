@@ -5,6 +5,7 @@ como uma nova subclasse de ``Regras``, sem alterar a entidade Partida.
 """
 
 from abc import ABC, abstractmethod
+from datetime import timedelta
 
 from domain.carta import Carta, Cor, TipoCarta
 
@@ -17,6 +18,11 @@ class Regras(ABC):
     quantidade_baralhos = 2
     # Regras da casa: +2 e +4 podem ser respondidos e a compra acumula.
     acumula_compra = False
+    # Regras de reação da casa (F06): corte e bater na mesa no 9.
+    permite_corte = False
+    bate_no_nove = False
+    tempo_para_bater = timedelta(seconds=5)
+    penalidade_bater = 1
     penalidade_sem_duno = 2
 
     @abstractmethod
@@ -32,6 +38,12 @@ class Regras(ABC):
     ) -> bool:
         """Com uma compra acumulada pendente, diz se ``carta`` responde a
         ela. Sem acúmulo de compra, nenhuma carta responde."""
+        return False
+
+    def pode_cortar(
+        self, carta: Carta, topo: Carta, ha_compra_acumulada: bool
+    ) -> bool:
+        """Diz se ``carta`` corta ``topo`` fora da vez. Sem corte, não."""
         return False
 
 
@@ -71,6 +83,8 @@ class RegrasDaCasa(RegrasClassicas):
 
     nome = "casa"
     acumula_compra = True
+    permite_corte = True
+    bate_no_nove = True
 
     def pode_responder_compra(
         self, carta: Carta, topo: Carta, cor_atual: Cor
@@ -85,6 +99,24 @@ class RegrasDaCasa(RegrasClassicas):
                 and carta.cor == cor_atual
             )
         return False
+
+    def pode_cortar(
+        self, carta: Carta, topo: Carta, ha_compra_acumulada: bool
+    ) -> bool:
+        """H19: corta quem tem carta idêntica (mesma cor e mesmo valor).
+
+        Curingas não cortam (não têm cor). Com compra acumulada, só um +2
+        idêntico corta, e o valor soma ao acúmulo (decisão do grupo).
+        """
+        if carta.eh_curinga or topo.eh_curinga:
+            return False
+        if ha_compra_acumulada and carta.tipo is not TipoCarta.MAIS_DOIS:
+            return False
+        return (
+            carta.tipo is topo.tipo
+            and carta.cor is topo.cor
+            and carta.numero == topo.numero
+        )
 
 
 REGRAS_POR_NOME = {

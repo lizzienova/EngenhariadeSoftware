@@ -2,6 +2,7 @@
 
 from flask import (
     Blueprint,
+    current_app,
     flash,
     redirect,
     render_template,
@@ -45,9 +46,11 @@ def criar():
 def entrar_por_codigo():
     casos().encerrar_salas_expiradas.executar()
     try:
-        partida = casos().entrar_na_partida.executar(
-            jogador_id(), codigo=request.form.get("codigo", "")
-        )
+        sala = casos().obter_partida.por_codigo(request.form.get("codigo"))
+        with current_app.extensions["duno_travas"].da_sala(sala.id):
+            partida = casos().entrar_na_partida.executar(
+                jogador_id(), partida_id=sala.id
+            )
     except (ErroDominio, NaoEncontrado) as erro:
         flash(str(erro), CATEGORIA_ERRO_CODIGO)
         return redirect(url_for("lobby.index"))

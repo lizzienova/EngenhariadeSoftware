@@ -552,3 +552,6 @@ p { margin: 0; }
   .codigo-sala__acoes .btn { flex: 1; }
   .codigo-sala__aviso { text-align: left; }
 }
+
+/* ---------- Bater na mesa (H20) ---------- */
+.bater-na-mesa { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
