@@ -778,7 +778,19 @@ chegando "ao mesmo tempo" resolvidas pela ordem de chegada.
 
 ---
 
-### Etapa 9 — Fechamento da entrega A2
+### Etapa 9 — Fechamento da entrega A2 ✅ concluída
+
+**Como foi feita (21/11/2026):** a auditoria 9a rodou numa sessão de IA
+separada, sem alterar arquivos. Resultado: nenhuma violação da regra de
+dependência, nenhum uso de `random`, `datetime.now`, Flask ou SQLite
+fora de `infra/` e `app/`, todos os casos de uso com teste isolado,
+`flake8` limpo, 277 testes e 99% de cobertura. Ela apontou só
+divergências no README (frase desatualizada sobre `[A DEFINIR]`, ordem
+HU7/HU8, casos de uso sem menção, `tests/app/` fora da árvore), todas
+corrigidas na 9b. Os pontos fracos de SOLID que ela listou (tamanho de
+`Partida`, flags das regras lidas em `Partida`, porta
+`RepositorioPartidas` com 7 métodos) foram classificados como aceitáveis
+e ficaram registrados no README como limites conhecidos.
 
 **Prompt 9a — Auditoria de arquitetura e SOLID (rodar em sessão nova):**
 

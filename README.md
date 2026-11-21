@@ -55,15 +55,17 @@ python scripts/gerar_capturas.py   # regenera as imagens de docs/telas
 | #   | Backlog | História | Caso de uso | Tela |
 | --- | ------- | -------- | ----------- | ---- |
 | HU1 | H01 | Como jogador, quero criar um perfil com apelido e avatar, para que meus amigos me reconheçam na sala. | `CriarPerfil` | 1 |
-| HU2 | H03, H04 | Como jogador, quero criar uma sala ou entrar por código para jogar com a turma. | `CriarPartida`, `EntrarNaPartida`, `SairDaPartida`, `EncerrarSalasExpiradas` | 2, 3 |
+| HU2 | H03, H04 | Como jogador, quero criar uma sala ou entrar por código para jogar com a turma. | `CriarPartida`, `EntrarNaPartida`, `SairDaPartida`, `ConsultarLobby`, `EncerrarSalasExpiradas` | 2, 3 |
 | HU3 | H05 | Como anfitrião, quero iniciar a partida para que as cartas sejam embaralhadas e distribuídas. | `IniciarPartida`, `AdicionarRobo` | 3 |
 | HU4 | H07–H10 | Como jogador, quero jogar uma carta válida ou comprar do monte na minha vez. | `JogarCarta`, `ComprarCarta`, `ExecutarJogadasDosRobos` | 4, 5 |
 | HU5 | H11 | Como jogador, quero avisar "Duno!" quando ficar com uma carta. | `AvisarDuno` | 4 |
 | HU6 | H12 | Como jogador, quero ver o resultado e meu histórico de partidas. | `ConsultarHistorico`, `ObterPartida` | 6, 7 |
-| HU8 | H19, H20 | Como jogador, quero cortar com uma carta idêntica fora da minha vez e bater na mesa quando sair um 9, como fazemos em casa. | `CortarCarta`, `BaterNaMesa`, `ResolverJanelaDoNove` | 4 |
 | HU7 | H13–H16 | Como jogador, quero responder a um +2 ou +4 com outra carta permitida, para passar a compra adiante como fazemos em casa. | `JogarCarta`, `ComprarCarta` (com `RegrasDaCasa`) | 4 |
+| HU8 | H19, H20 | Como jogador, quero cortar com uma carta idêntica fora da minha vez e bater na mesa quando sair um 9, como fazemos em casa. | `CortarCarta`, `BaterNaMesa`, `ResolverJanelaDoNove` | 4 |
 
-A coluna *Backlog* liga cada história aos IDs do backlog no Jira.
+A coluna *Backlog* liga cada história aos IDs do backlog no Jira. O
+enabler de tempo real (EN01) tem o caso de uso `SinalizarPresenca`, e o
+decorador `RepositorioPartidasQueNotifica` avisa as salas.
 
 **HU1 / H01 — perfil de convidado:** apelido de 3 a 15 caracteres (letras
 sem acento, números e `_`), que não precisa ser único, porque o jogador é
@@ -145,7 +147,8 @@ app/           Flask: rotas (controllers), presenters, templates e CSS
 tests/
   domain/      Regras do jogo
   use_cases/   Casos de uso com repositórios em memória (tests/fakes.py)
-  infra/       Integração: SQLite e rotas
+  app/         Presenters (modelos de tela)
+  infra/       Integração: SQLite, rotas e WebSocket de ponta a ponta
 ```
 
 A regra de dependência aponta sempre para dentro:
@@ -156,6 +159,9 @@ app (Flask)  ─┐
 infra (SQLite)┘         ▲
      └── implementa as portas de use_cases/portas.py
 ```
+
+Os presenters (`app/presenters`) também leem as entidades de `domain/`
+para montar as telas; isso continua apontando para dentro.
 
 - **Entidades** (`domain/`): `Partida` concentra as regras (vez, efeitos das
   cartas, aviso de Duno!, vitória, reposição do monte, expiração da sala).
@@ -207,7 +213,7 @@ infra (SQLite)┘         ▲
   se a mudança chega aos outros da sala em até 500 ms, se a sala B não
   recebe eventos da sala A e se WS sem criptografia é recusado.
 
-277 testes, com 99% de cobertura em `domain/` e `use_cases/`. O estilo é
+278 testes, com 99% de cobertura em `domain/` e `use_cases/`. O estilo é
 verificado com `flake8` (PEP-8, até 79 colunas).
 
 **Integração contínua (EN03):** a cada push e pull request para a `main`,
@@ -228,7 +234,41 @@ A estratégia foi:
    portas e onde fica cada regra. Só depois a IA gerou o código, camada por
    camada (domínio → casos de uso → infra → Flask).
 3. **Verificação, não confiança.** Todo o código gerado passou por `pytest`,
-   `flake8` e por um teste que joga partidas completas contra robôs pelas
-   rotas HTTP. As telas foram conferidas pelas capturas.
-4. **Decisões de regra ficam com o grupo.** O que depende das regras do Duno
-   está isolado em `domain/regras.py` e marcado como `[A DEFINIR]` nas telas.
+   `flake8` e por um teste que joga uma partida inteira contra um robô
+   pelas rotas HTTP, com as regras da casa
+   (`tests/infra/test_partida_completa.py`). As telas foram conferidas
+   pelas capturas.
+4. **Decisões de regra ficam com o grupo.** As regras da casa ficaram
+   isoladas em `domain/regras.py` até o grupo decidir cada ponto em aberto
+   (acúmulo, inverter contra +2, penalidade do 9, turno após o corte). A IA
+   perguntava antes de implementar uma regra não decidida, e as respostas
+   estão registradas no [`planejamento.md`](planejamento.md).
+5. **Planejamento por etapas com prompt fixo.** O
+   [`planejamento.md`](planejamento.md) divide o backlog em etapas pequenas
+   (uma etapa, uma sessão, um commit) e traz um prompt de contexto que
+   repete as regras de arquitetura em toda sessão: dependências para
+   dentro, um caso de uso por arquivo, testes com fakes, PEP-8 e README
+   atualizado.
+6. **Auditoria independente antes da entrega.** Na Etapa 9, uma sessão de
+   IA que não participou do desenvolvimento avaliou o repositório contra
+   os critérios do A2 sem alterar nada. Ela confirmou as camadas, os testes
+   e o PEP-8 e apontou divergências no README, que corrigimos.
+
+**Erros da IA que a verificação pegou** (exemplos reais, corrigidos):
+
+- **O domínio lia o relógio.** O código gerado no início chamava
+  `datetime.now()` dentro de `domain/partida.py`, contra a regra de
+  dependência. A conferência dos critérios do A2 apontou o problema, e a
+  Etapa 3 criou a porta `Relogio`: o horário passou a chegar como
+  parâmetro, e os testes usam um relógio fixo.
+- **Endereço do WebSocket.** Na Etapa 6b, a IA supôs que o Flask geraria um
+  endereço relativo para a rota de WebSocket, mas ele gera um absoluto
+  (`ws://localhost/...`). O teste de ponta a ponta, com servidor e clientes
+  reais, falhou, e o JavaScript passou a montar o endereço a partir da
+  página.
+
+**Limites conhecidos** (apontados na auditoria e aceitos pelo grupo):
+`Partida` é uma classe grande, porque concentra as regras da partida de
+propósito (agregado); a porta `RepositorioPartidas` tem 7 métodos, mais do
+que alguns casos de uso precisam; e a trava por sala e o WebSocket valem
+dentro de um processo.
