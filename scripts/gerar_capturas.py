@@ -29,6 +29,7 @@ from infra.repositories.repositorio_partidas_sqlite import (  # noqa: E402
 from infra.servicos import (  # noqa: E402
     ALFABETO_CODIGO,
     EmbaralhadorAleatorio,
+    SorteadorAleatorio,
 )
 from use_cases.portas import GeradorCodigo  # noqa: E402
 
@@ -261,6 +262,9 @@ def main():
                 "DATABASE": banco,
                 "EMBARALHADOR": EmbaralhadorAleatorio(random.Random(42)),
                 "GERADOR_CODIGO": CodigosPrevisiveis(),
+                # Sorteio com semente fixa: as imagens não mudam a cada
+                # execução.
+                "SORTEADOR": SorteadorAleatorio(random.Random(0)),
             }
         )
         rotas = popular(app, banco)

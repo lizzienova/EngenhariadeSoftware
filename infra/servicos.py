@@ -7,7 +7,7 @@ from typing import List, Optional
 
 from domain.baralho import Embaralhador
 from domain.carta import Carta
-from use_cases.portas import GeradorCodigo, Relogio
+from use_cases.portas import GeradorCodigo, Relogio, Sorteador
 
 # H03: sem 0/O e 1/I (e também sem L), para ninguém errar ao digitar.
 ALFABETO_CODIGO = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"
@@ -35,3 +35,11 @@ class GeradorCodigoAleatorio(GeradorCodigo):
 class RelogioDoSistema(Relogio):
     def agora(self) -> datetime:
         return datetime.now().replace(microsecond=0)
+
+
+class SorteadorAleatorio(Sorteador):
+    def __init__(self, gerador: Optional[random.Random] = None) -> None:
+        self._gerador = gerador or random.SystemRandom()
+
+    def sortear_indice(self, total: int) -> int:
+        return self._gerador.randrange(total)

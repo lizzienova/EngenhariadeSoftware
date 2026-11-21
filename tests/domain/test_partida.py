@@ -184,6 +184,24 @@ class TestIniciar:
         assert partida.vez == 0
         assert [len(p.mao) for p in partida.participantes] == [7, 7]
 
+    def test_quem_comeca_e_o_indice_recebido_na_ordem_de_entrada(self):
+        partida = sala(4, "ana", "bia", "carol")
+        partida.iniciar(1, EMB, primeiro=2)
+        assert [p.apelido for p in partida.participantes] == [
+            "ana",
+            "bia",
+            "carol",
+        ]
+        assert partida.participante_da_vez.apelido == "carol"
+        assert partida.lances[-1].texto == "carol começa jogando"
+
+    @pytest.mark.parametrize("primeiro", [-1, 2])
+    def test_jogador_inicial_fora_da_mesa(self, primeiro):
+        partida = sala(4, "ana", "bia")
+        with pytest.raises(EstadoInvalido, match="fora da mesa"):
+            partida.iniciar(1, EMB, primeiro=primeiro)
+        assert partida.status is StatusPartida.AGUARDANDO
+
     def test_nao_aceita_jogador_depois_de_iniciada(self):
         partida = sala(4, "ana", "bia")
         partida.iniciar(1, EMB)

@@ -69,16 +69,20 @@
     <div class="acoes-sala">
       {% if tela.sou_anfitriao %}
       <form method="post" action="{{ url_for('partida.iniciar', partida_id=tela.id) }}">
-        <button class="btn btn--primario btn--bloco btn--g" type="submit"{% if not tela.pode_iniciar %} disabled{% endif %}>{{ icone("play") }} Iniciar partida</button>
+        <button class="btn btn--primario btn--bloco btn--g" type="submit"{% if not tela.pode_iniciar %} disabled aria-describedby="dica-iniciar"{% endif %}>{{ icone("play") }} Iniciar partida</button>
       </form>
-      <p class="nota-centro">Mínimo de {{ tela.min_jogadores }} jogadores para começar.</p>
+      {% if not tela.pode_iniciar %}
+      <p class="nota-centro" id="dica-iniciar">Mínimo de {{ tela.min_jogadores }} jogadores</p>
+      {% else %}
+      <p class="nota-centro">Quem começa é sorteado.</p>
+      {% endif %}
       {% if tela.pode_adicionar_robo %}
       <form method="post" action="{{ url_for('partida.adicionar_robo', partida_id=tela.id) }}">
         <button class="btn btn--contorno btn--bloco" type="submit">{{ icone("robo") }} Adicionar jogador robô</button>
       </form>
       {% endif %}
       {% elif tela.participo %}
-      <p class="nota-centro">Aguardando o anfitrião iniciar a partida…</p>
+      <p class="nota-centro">Aguardando o dono iniciar</p>
       {% else %}
       <form method="post" action="{{ url_for('partida.entrar', partida_id=tela.id) }}">
         <button class="btn btn--primario btn--bloco btn--g" type="submit">Entrar na sala</button>

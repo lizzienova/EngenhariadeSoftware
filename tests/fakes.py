@@ -10,6 +10,7 @@ from domain.partida import StatusPartida
 from use_cases.portas import (
     GeradorCodigo,
     Relogio,
+    Sorteador,
     RepositorioJogadores,
     RepositorioPartidas,
 )
@@ -122,3 +123,15 @@ class RelogioFixo(Relogio):
 
     def avancar(self, minutos):
         self._agora += timedelta(minutes=minutos)
+
+
+class SorteadorFixo(Sorteador):
+    """Sempre sorteia o mesmo índice e guarda o total recebido."""
+
+    def __init__(self, indice=0):
+        self.indice = indice
+        self.totais = []
+
+    def sortear_indice(self, total):
+        self.totais.append(total)
+        return self.indice

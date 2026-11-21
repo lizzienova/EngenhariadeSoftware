@@ -196,7 +196,10 @@ class Partida:
         solicitante_id: int,
         embaralhador: Embaralhador,
         agora: Optional[datetime] = None,
+        primeiro: int = 0,
     ) -> None:
+        """H05: ``primeiro`` é o índice, na ordem de entrada, de quem
+        começa. O sorteio é feito fora do domínio (porta Sorteador)."""
         self._exigir_sala_aberta()
         if solicitante_id != self.anfitriao_id:
             raise EstadoInvalido("Só o anfitrião pode iniciar a partida.")
@@ -205,6 +208,8 @@ class Partida:
                 f"São necessários pelo menos {self.regras.min_jogadores} "
                 "jogadores."
             )
+        if not 0 <= primeiro < len(self.participantes):
+            raise EstadoInvalido("Jogador inicial fora da mesa.")
 
         self.monte = criar_baralho(self.regras.quantidade_baralhos)
         embaralhador.embaralhar(self.monte)
@@ -214,11 +219,12 @@ class Partida:
         primeira = self._virar_primeira_carta()
 
         self.status = StatusPartida.EM_ANDAMENTO
-        self.vez = 0
+        self.vez = primeiro
         self.sentido = 1
         self.turno = 1
         self.iniciada_em = agora
         self._registrar(f"Partida iniciada. Primeira carta: {primeira.nome}.")
+        self._registrar(f"{self.participante_da_vez.apelido} começa jogando")
 
     # ----------------------------------------------------------------
     # Comandos da mesa

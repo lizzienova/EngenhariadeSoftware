@@ -20,6 +20,7 @@ from infra.servicos import (
     EmbaralhadorAleatorio,
     GeradorCodigoAleatorio,
     RelogioDoSistema,
+    SorteadorAleatorio,
 )
 from use_cases.adicionar_robo import AdicionarRobo
 from use_cases.avisar_duno import AvisarDuno
@@ -33,7 +34,7 @@ from use_cases.entrar_na_partida import EntrarNaPartida, SairDaPartida
 from use_cases.executar_jogadas_dos_robos import ExecutarJogadasDosRobos
 from use_cases.iniciar_partida import IniciarPartida
 from use_cases.jogar_carta import JogarCarta
-from use_cases.portas import GeradorCodigo, Relogio
+from use_cases.portas import GeradorCodigo, Relogio, Sorteador
 
 
 @dataclass(frozen=True)
@@ -59,6 +60,7 @@ def montar_casos_de_uso(
     embaralhador: Optional[Embaralhador] = None,
     gerador_codigo: Optional[GeradorCodigo] = None,
     relogio: Optional[Relogio] = None,
+    sorteador: Optional[Sorteador] = None,
 ) -> CasosDeUso:
     banco = BancoDeDados(caminho_banco)
     banco.criar_tabelas()
@@ -67,6 +69,7 @@ def montar_casos_de_uso(
     embaralhador = embaralhador or EmbaralhadorAleatorio()
     gerador_codigo = gerador_codigo or GeradorCodigoAleatorio()
     relogio = relogio or RelogioDoSistema()
+    sorteador = sorteador or SorteadorAleatorio()
 
     return CasosDeUso(
         criar_perfil=CriarPerfil(jogadores),
@@ -76,7 +79,9 @@ def montar_casos_de_uso(
         entrar_na_partida=EntrarNaPartida(partidas, jogadores),
         sair_da_partida=SairDaPartida(partidas),
         adicionar_robo=AdicionarRobo(partidas, jogadores),
-        iniciar_partida=IniciarPartida(partidas, embaralhador, relogio),
+        iniciar_partida=IniciarPartida(
+            partidas, embaralhador, relogio, sorteador
+        ),
         jogar_carta=JogarCarta(partidas, embaralhador, relogio),
         comprar_carta=ComprarCarta(partidas, embaralhador),
         avisar_duno=AvisarDuno(partidas),

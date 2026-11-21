@@ -4,6 +4,7 @@ from tests.fakes import (
     EmbaralhadorQueNaoEmbaralha,
     GeradorCodigoFixo,
     RelogioFixo,
+    SorteadorFixo,
     RepositorioJogadoresEmMemoria,
     RepositorioPartidasEmMemoria,
 )
@@ -32,3 +33,8 @@ def gerador_codigo():
 @pytest.fixture
 def relogio():
     return RelogioFixo()
+
+
+@pytest.fixture
+def sorteador():
+    return SorteadorFixo()

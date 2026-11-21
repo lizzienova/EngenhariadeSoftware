@@ -419,7 +419,7 @@ andamento) e para código digitado em minúsculas.
 
 ---
 
-### Etapa 5 — H05 Iniciar a partida e receber as cartas (5 pts)
+### Etapa 5 — H05 Iniciar a partida e receber as cartas (5 pts) ✅ concluída
 
 **Pronto quando:** dono inicia com ≥ 2 jogadores, quem começa é sorteado
 via porta, cada jogador só vê as próprias cartas.

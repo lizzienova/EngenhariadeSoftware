@@ -25,7 +25,11 @@ from infra.servicos import (
     GeradorCodigoAleatorio,
     RelogioDoSistema,
 )
-from tests.fakes import EmbaralhadorQueNaoEmbaralha, RelogioFixo
+from tests.fakes import (
+    EmbaralhadorQueNaoEmbaralha,
+    RelogioFixo,
+    SorteadorFixo,
+)
 
 
 @pytest.fixture
@@ -126,6 +130,7 @@ class TestRotas:
                 "DATABASE": str(tmp_path / "app.db"),
                 "EMBARALHADOR": EmbaralhadorQueNaoEmbaralha(),
                 "RELOGIO": relogio,
+                "SORTEADOR": SorteadorFixo(),
             }
         )
         return app.test_client()
@@ -168,6 +173,45 @@ class TestRotas:
         )
         assert resposta.request.path == "/partidas/1"
         assert "bia_cartas (você)" in resposta.get_data(as_text=True)
+
+    def test_sozinho_o_botao_de_iniciar_fica_desabilitado(self, cliente):
+        cliente.post("/perfil", data={"apelido": "bia_cartas"})
+        html = cliente.post(
+            "/partidas", data={"nome": "Sala"}, follow_redirects=True
+        ).get_data(as_text=True)
+        assert 'disabled aria-describedby="dica-iniciar"' in html
+        assert "Mínimo de 2 jogadores" in html
+
+    def test_quem_nao_e_dono_aguarda_e_nao_ve_o_botao(self, cliente):
+        dono = cliente.application.test_client()
+        dono.post("/perfil", data={"apelido": "dono"})
+        dono.post("/partidas", data={"nome": "Sala"})
+        cliente.post("/perfil", data={"apelido": "bia_cartas"})
+        html = cliente.post(
+            "/partidas/1/entrar", follow_redirects=True
+        ).get_data(as_text=True)
+        assert "Aguardando o dono iniciar" in html
+        assert "Iniciar partida" not in html
+
+    def test_mesa_nao_envia_as_cartas_dos_adversarios(self, cliente):
+        dono = cliente.application.test_client()
+        dono.post("/perfil", data={"apelido": "dono"})
+        dono.post("/partidas", data={"nome": "Sala"})
+        cliente.post("/perfil", data={"apelido": "bia_cartas"})
+        cliente.post("/partidas/1/entrar")
+        dono.post("/partidas/1/iniciar")
+
+        html = cliente.get("/partidas/1").get_data(as_text=True)
+        partida = cliente.application.extensions["duno"].obter_partida
+        partida = partida.executar(1)
+        do_dono = {c.id for c in partida.participantes[0].mao}
+        minhas = {c.id for c in partida.participantes[1].mao}
+        enviadas = {
+            int(valor)
+            for valor in re.findall(r'name="carta_id" value="(\d+)"', html)
+        }
+        assert enviadas == minhas
+        assert not enviadas & do_dono
 
     def test_sala_expirada_volta_ao_lobby_com_aviso(self, cliente, relogio):
         cliente.post("/perfil", data={"apelido": "bia_cartas"})

@@ -64,6 +64,14 @@ de minúsculas. Os erros aparecem logo abaixo do campo, com o texto do
 backlog: *Sala não encontrada*, *Sala cheia* e *Partida em andamento,
 aguarde a próxima*.
 
+**HU3 / H05 — iniciar a partida:** só o dono inicia, com pelo menos 2
+jogadores; sozinho, o botão fica desabilitado com a dica *Mínimo de 2
+jogadores*, e quem não é dono vê *Aguardando o dono iniciar*. O servidor
+embaralha os dois baralhos, dá 7 cartas a cada um e vira a primeira
+carta (coringa e +4 voltam ao monte). A ordem da mesa é a ordem de
+entrada e quem começa é sorteado. Cada jogador recebe só as próprias
+cartas; dos adversários, só a quantidade.
+
 **Entidades:** `Jogador` (apelido e avatar), `Partida` (agregado com
 `Participante` e `Lance`) e
 `Carta` (com `Cor`, `TipoCarta` e o monte de dois baralhos, 216 cartas).
@@ -106,8 +114,9 @@ infra (SQLite)┘         ▲
 - **Entidades** (`domain/`): `Partida` concentra as regras (vez, efeitos das
   cartas, aviso de Duno!, vitória, reposição do monte, expiração da sala).
   Erros de regra são exceções de domínio com mensagens prontas para o
-  jogador. O domínio não lê o relógio nem sorteia nada: o horário chega
-  como parâmetro (`agora`) e a aleatoriedade pela porta `Embaralhador`.
+  jogador. O domínio não lê o relógio nem sorteia nada: o horário e o
+  índice de quem começa chegam como parâmetro (`agora`, `primeiro`) e o
+  embaralhamento pela porta `Embaralhador`.
 - **Casos de uso** (`use_cases/`): carregam a entidade pela porta, chamam um
   método dela e salvam o resultado. Não sabem que existe HTTP ou SQL.
 - **Interface adapters** (`app/routes`, `app/presenters`): as rotas traduzem
@@ -126,19 +135,21 @@ infra (SQLite)┘         ▲
 | **S** — Responsabilidade única | Um caso de uso por classe (`JogarCarta`, `ComprarCarta`…). Presenters só formatam. O serializador só converte JSON. Os repositórios só persistem. |
 | **O** — Aberto/fechado | `Regras` (`domain/regras.py`) é uma estratégia: as regras do Duno entram como nova subclasse, sem mexer em `Partida`. O mesmo vale para `EstrategiaRobo`. |
 | **L** — Substituição de Liskov | `RepositorioPartidasSQLite` e `RepositorioPartidasEmMemoria` são intercambiáveis: os mesmos casos de uso rodam com qualquer um, em produção e nos testes. |
-| **I** — Segregação de interfaces | Portas pequenas e separadas: `RepositorioJogadores`, `RepositorioPartidas`, `GeradorCodigo`, `Embaralhador`, `Relogio`. Um caso de uso recebe só as portas que usa. A porta de jogadores só tem a busca que algum caso de uso usa: `buscar_robo_por_apelido` existe porque `AdicionarRobo` precisa dela; não há busca de pessoas por apelido, que não é único. |
+| **I** — Segregação de interfaces | Portas pequenas e separadas: `RepositorioJogadores`, `RepositorioPartidas`, `GeradorCodigo`, `Embaralhador`, `Relogio`, `Sorteador`. Um caso de uso recebe só as portas que usa. Sortear quem começa (`Sorteador`) ficou separado de embaralhar cartas (`Embaralhador`), porque são necessidades diferentes. A porta de jogadores só tem a busca que algum caso de uso usa: `buscar_robo_por_apelido` existe porque `AdicionarRobo` precisa dela; não há busca de pessoas por apelido, que não é único. |
 | **D** — Inversão de dependência | Casos de uso e entidades dependem de abstrações (`use_cases/portas.py`, `Embaralhador`). As implementações concretas só são escolhidas em `app/container.py`. Exemplo: os casos de uso pedem o horário à porta `Relogio`; em produção ela é `RelogioDoSistema` (`infra/servicos.py`) e nos testes é `RelogioFixo`, que só anda quando o teste manda, o que permite testar a expiração de 30 minutos sem esperar. |
 
 ## Testes
 
 - `tests/use_cases/`: a lógica de negócio é testada **isolada da
   infraestrutura**, com repositórios em memória, um embaralhador
-  determinístico e um relógio fixo (`tests/fakes.py`).
+  determinístico, um relógio fixo e um sorteador fixo (`tests/fakes.py`).
+- `tests/app/`: presenters; por exemplo, que o modelo da mesa não leva as
+  cartas dos adversários (requisito de segurança do DoD).
 - `tests/domain/`: as regras do jogo (efeitos, Duno!, vitória, baralho).
 - `tests/infra/`: um teste de integração do SQLite e outro das rotas, que
   confirmam que as peças encaixam.
 
-149 testes, com 98% de cobertura em `domain/` e `use_cases/`. O estilo é
+160 testes, com 98% de cobertura em `domain/` e `use_cases/`. O estilo é
 verificado com `flake8` (PEP-8, até 79 colunas).
 
 ## Uso de IA

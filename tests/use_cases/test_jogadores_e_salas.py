@@ -5,7 +5,7 @@ import pytest
 from domain.excecoes import ErroDominio, EstadoInvalido
 from domain.jogador import Jogador
 from domain.partida import StatusPartida
-from tests.fakes import GeradorCodigoFixo
+from tests.fakes import GeradorCodigoFixo, SorteadorFixo
 from use_cases.adicionar_robo import AdicionarRobo
 from use_cases.criar_partida import CriarPartida
 from use_cases.criar_perfil import CriarPerfil
@@ -143,12 +143,20 @@ class TestEntrarESairDaSala:
         assert len(partidas.buscar_por_id(partida.id).participantes) == 10
 
     def test_partida_em_andamento(
-        self, criar, partidas, jogadores, embaralhador, relogio, ana, bia
+        self,
+        criar,
+        partidas,
+        jogadores,
+        embaralhador,
+        relogio,
+        sorteador,
+        ana,
+        bia,
     ):
         partida = criar.executar(ana.id, "Sala")
         entrar = EntrarNaPartida(partidas, jogadores)
         entrar.executar(bia.id, codigo=partida.codigo)
-        IniciarPartida(partidas, embaralhador, relogio).executar(
+        IniciarPartida(partidas, embaralhador, relogio, sorteador).executar(
             ana.id, partida.id
         )
         carol = jogadores.salvar(Jogador("carol"))
@@ -208,14 +216,22 @@ class TestAdicionarRobo:
 
 class TestIniciarPartida:
     def test_inicia_e_persiste(
-        self, criar, partidas, jogadores, embaralhador, relogio, ana, bia
+        self,
+        criar,
+        partidas,
+        jogadores,
+        embaralhador,
+        relogio,
+        sorteador,
+        ana,
+        bia,
     ):
         partida = criar.executar(ana.id, "Sala")
         EntrarNaPartida(partidas, jogadores).executar(
             bia.id, partida_id=partida.id
         )
         relogio.avancar(5)
-        IniciarPartida(partidas, embaralhador, relogio).executar(
+        IniciarPartida(partidas, embaralhador, relogio, sorteador).executar(
             ana.id, partida.id
         )
         salva = partidas.buscar_por_id(partida.id)
@@ -225,19 +241,22 @@ class TestIniciarPartida:
         assert salva.iniciada_em == relogio.agora()
 
     def test_falha_nao_altera_o_que_esta_salvo(
-        self, criar, partidas, embaralhador, relogio, ana
+        self, criar, partidas, embaralhador, relogio, sorteador, ana
     ):
         partida = criar.executar(ana.id, "Sala")
+        iniciar = IniciarPartida(partidas, embaralhador, relogio, sorteador)
         with pytest.raises(EstadoInvalido):
-            IniciarPartida(partidas, embaralhador, relogio).executar(
-                ana.id, partida.id
-            )
+            iniciar.executar(ana.id, partida.id)
         salva = partidas.buscar_por_id(partida.id)
         assert salva.status is StatusPartida.AGUARDANDO
 
-    def test_partida_inexistente(self, partidas, embaralhador, relogio):
+    def test_partida_inexistente(
+        self, partidas, embaralhador, relogio, sorteador
+    ):
         with pytest.raises(NaoEncontrado):
-            IniciarPartida(partidas, embaralhador, relogio).executar(1, 42)
+            IniciarPartida(
+                partidas, embaralhador, relogio, sorteador
+            ).executar(1, 42)
 
 
 class TestEncerrarSalasExpiradas:
@@ -258,13 +277,21 @@ class TestEncerrarSalasExpiradas:
         assert status is StatusPartida.EXPIRADA
 
     def test_sala_com_partida_iniciada_nao_e_encerrada(
-        self, criar, partidas, jogadores, embaralhador, relogio, ana, bia
+        self,
+        criar,
+        partidas,
+        jogadores,
+        embaralhador,
+        relogio,
+        sorteador,
+        ana,
+        bia,
     ):
         partida = criar.executar(ana.id, "Sala")
         EntrarNaPartida(partidas, jogadores).executar(
             bia.id, partida_id=partida.id
         )
-        IniciarPartida(partidas, embaralhador, relogio).executar(
+        IniciarPartida(partidas, embaralhador, relogio, sorteador).executar(
             ana.id, partida.id
         )
         relogio.avancar(60)
@@ -281,3 +308,47 @@ class TestEncerrarSalasExpiradas:
             EntrarNaPartida(partidas, jogadores).executar(
                 bia.id, codigo=partida.codigo
             )
+
+
+class TestIniciarComSorteio:
+    """H05: quem começa é sorteado pela porta Sorteador."""
+
+    @pytest.fixture
+    def sala_de_tres(self, criar, partidas, jogadores, ana, bia):
+        partida = criar.executar(ana.id, "Sala")
+        entrar = EntrarNaPartida(partidas, jogadores)
+        entrar.executar(bia.id, codigo=partida.codigo)
+        carol = jogadores.salvar(Jogador("carol"))
+        entrar.executar(carol.id, codigo=partida.codigo)
+        return partida
+
+    def test_quem_comeca_vem_do_sorteio(
+        self, partidas, embaralhador, relogio, sala_de_tres, ana
+    ):
+        sorteador = SorteadorFixo(indice=2)
+        IniciarPartida(partidas, embaralhador, relogio, sorteador).executar(
+            ana.id, sala_de_tres.id
+        )
+        salva = partidas.buscar_por_id(sala_de_tres.id)
+        assert sorteador.totais == [3]
+        assert salva.participante_da_vez.apelido == "carol"
+
+    def test_distribui_sete_cartas_e_monte_tem_216_menos_7n_menos_1(
+        self, partidas, embaralhador, relogio, sorteador, sala_de_tres, ana
+    ):
+        IniciarPartida(partidas, embaralhador, relogio, sorteador).executar(
+            ana.id, sala_de_tres.id
+        )
+        salva = partidas.buscar_por_id(sala_de_tres.id)
+        assert [len(p.mao) for p in salva.participantes] == [7, 7, 7]
+        assert len(salva.monte) == 216 - 7 * 3 - 1
+        assert not salva.topo.eh_curinga
+
+    def test_so_o_dono_inicia(
+        self, partidas, embaralhador, relogio, sorteador, sala_de_tres, bia
+    ):
+        iniciar = IniciarPartida(partidas, embaralhador, relogio, sorteador)
+        with pytest.raises(EstadoInvalido, match="anfitrião"):
+            iniciar.executar(bia.id, sala_de_tres.id)
+        salva = partidas.buscar_por_id(sala_de_tres.id)
+        assert salva.status is StatusPartida.AGUARDANDO

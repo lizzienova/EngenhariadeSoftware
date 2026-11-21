@@ -33,6 +33,7 @@ def create_app(config: Optional[dict] = None) -> Flask:
         embaralhador=app.config.get("EMBARALHADOR"),
         gerador_codigo=app.config.get("GERADOR_CODIGO"),
         relogio=app.config.get("RELOGIO"),
+        sorteador=app.config.get("SORTEADOR"),
     )
     registrar_rotas(app)
     _registrar_tratamento_de_erros(app)

@@ -60,6 +60,18 @@ class GeradorCodigo(ABC):
         """Código para convidar jogadores (ex.: ``K7Q2MX``)."""
 
 
+class Sorteador(ABC):
+    """Porta para sortear quem começa a partida (H05).
+
+    Separada do Embaralhador (ISP): embaralhar cartas e sortear um
+    jogador são necessidades diferentes, e cada caso de uso recebe só a
+    que usa."""
+
+    @abstractmethod
+    def sortear_indice(self, total: int) -> int:
+        """Devolve um índice de 0 a ``total - 1``."""
+
+
 class Relogio(ABC):
     """Porta para o horário atual (DIP): o domínio e os casos de uso
     nunca chamam datetime.now(); os testes usam um relógio fixo."""
