@@ -43,6 +43,70 @@ Para jogar sozinho, crie uma sala e use **Adicionar jogador robô**. Para jogar
 com outras pessoas, cada uma entra com seu apelido em outro navegador (ou
 numa janela anônima) e usa o código da sala.
 
+### Jogar com amigos pela internet (Cloudflare Tunnel)
+
+O jogo roda no seu computador e o [Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/)
+cria um link `https://` temporário que funciona de qualquer lugar, no
+celular ou no computador. Não precisa de conta no Cloudflare.
+
+**1. Instale o `cloudflared`** (só na primeira vez):
+
+```powershell
+winget install --id Cloudflare.cloudflared        # Windows
+```
+
+No macOS: `brew install cloudflared`. No Linux, use o pacote da página de
+downloads do Cloudflare. Depois de instalar, **feche e abra o terminal (ou
+o VS Code inteiro)**; se ainda aparecer "cloudflared não é reconhecido",
+rode pelo caminho completo:
+`& "C:\Program Files (x86)\cloudflared\cloudflared.exe"`.
+
+**2. Gere uma chave secreta** (só na primeira vez; guarde e use sempre a
+mesma, senão os perfis salvos nos navegadores deixam de valer):
+
+```powershell
+.venv\Scripts\python -c "import secrets; print(secrets.token_hex(32))"
+```
+
+**3. Suba o jogo** (terminal 1):
+
+```powershell
+$env:DUNO_SECRET_KEY = "cole-aqui-a-chave"
+$env:DUNO_PROXY_REVERSO = "1"   # a conexão chega criptografada pelo túnel
+$env:DUNO_EXIGIR_WSS = "1"      # recusa WebSocket sem criptografia
+.venv\Scripts\python -m flask --app app.main run --host 127.0.0.1 --port 5000
+```
+
+No Linux/macOS, troque `$env:NOME = "valor"` por `export NOME=valor` e
+`.venv\Scripts\python` por `.venv/bin/python`.
+
+**4. Abra o túnel** (terminal 2):
+
+```powershell
+cloudflared tunnel --url http://localhost:5000
+```
+
+Em alguns segundos aparece um endereço como
+`https://palavras-aleatorias.trycloudflare.com`. **Mande esse link para os
+amigos e jogue você também por ele** (não por `127.0.0.1`), para todos
+usarem o WebSocket. Um cria a sala e passa o código; os outros entram pelo
+campo *Código da sala*.
+
+**5. Para encerrar**, aperte `Ctrl+C` nos dois terminais.
+
+Cuidados:
+
+- **O link muda a cada vez** que o túnel é aberto. O túnel rápido é para
+  testes, sem garantia de ficar no ar; para algo permanente, use a
+  configuração de homologação e produção acima.
+- **Qualquer pessoa com o link abre o jogo** enquanto o túnel estiver
+  aberto: não publique o link em lugar aberto e feche o túnel ao terminar.
+- **O computador precisa ficar ligado e conectado** durante a partida.
+- **Não use `python -m app.main` nem `--debug` nesse modo:** o modo de
+  depuração do Flask permite rodar código no computador a partir da rede.
+- Se o WebSocket não conectar pelo túnel, o jogo continua funcionando,
+  consultando o servidor a cada segundo (um pouco mais lento).
+
 ```bash
 pytest                      # testes
 pytest --cov=domain --cov=use_cases
