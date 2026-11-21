@@ -33,13 +33,13 @@ class JogarCarta:
             jogador_id,
             carta_id,
             self._embaralhador,
-            _converter_cor(cor),
+            converter_cor(cor),
             self._relogio.agora(),
         )
         return self._partidas.salvar(partida)
 
 
-def _converter_cor(cor: Optional[str]) -> Optional[Cor]:
+def converter_cor(cor: Optional[str]) -> Optional[Cor]:
     if not cor:
         return None
     try:

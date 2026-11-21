@@ -13,8 +13,8 @@
       </div>
     </div>
     {% include "_avisos.html" %}
-    <form method="post" action="{{ url_for('partida.jogar', partida_id=tela.partida_id) }}" class="pilha" style="gap: 22px;">
-      <input type="hidden" name="carta_id" value="{{ tela.carta.id }}">
+    <form method="post" action="{{ url_for('partida.descartar', partida_id=tela.partida_id) }}" class="pilha" style="gap: 22px;">
+      <input type="hidden" name="ordem" value="{{ tela.carta_ids|join(',') }}">
       <fieldset>
         <legend class="sr-only">Cor do curinga</legend>
         <div class="opcoes-cor">

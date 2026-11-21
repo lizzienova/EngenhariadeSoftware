@@ -331,7 +331,8 @@ class TestRotas:
         resposta = cliente.post("/partidas/1/iniciar", follow_redirects=True)
         html = resposta.get_data(as_text=True)
         assert "Sua mão" in html
-        assert "Jogar carta" in html
+        assert ">Descartar</button>" in html
+        assert 'type="checkbox" name="carta_id"' in html
 
         historico = cliente.get("/historico")
         assert historico.status_code == 200

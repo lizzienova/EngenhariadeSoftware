@@ -15,12 +15,14 @@ LANCES_VISIVEIS = 12
 
 @dataclass(frozen=True)
 class OponenteVM:
+    jogador_id: int
     apelido: str
     avatar: AvatarVM
     cartas: int
     situacao: str
     destaque: bool
     robo: bool
+    pode_denunciar: bool
 
 
 @dataclass(frozen=True)
@@ -48,12 +50,19 @@ class MesaVM:
     ja_bati: bool
     segundos_para_bater: int
     pode_cortar: bool
+    # Para a tela saber o que mudou entre duas atualizações (som e
+    # animação) sem recarregar a página.
+    topo_id: int
+    janela_id: str
+    descarte_multiplo: bool
+    deve_duno: bool
 
 
 def apresentar_mesa(partida: Partida, jogador_id: int) -> MesaVM:
     eu = partida.participante(jogador_id)
     jogaveis = partida.cartas_jogaveis(jogador_id)
     cortaveis = partida.cartas_cortaveis(jogador_id)
+    combinaveis = _combinaveis(partida, eu.mao, jogaveis)
     minha_vez = partida.eh_vez_de(jogador_id)
     da_vez = partida.participante_da_vez
     embaixo = partida.descarte[-2] if len(partida.descarte) > 1 else None
@@ -64,10 +73,13 @@ def apresentar_mesa(partida: Partida, jogador_id: int) -> MesaVM:
         codigo=partida.codigo,
         turno=partida.turno,
         oponentes=[
-            _oponente(partida, p) for p in _oponentes_em_ordem(partida, eu)
+            _oponente(partida, p, jogador_id)
+            for p in _oponentes_em_ordem(partida, eu)
         ],
         mao=[
-            apresentar_carta(c, c.id in jogaveis, c.id in cortaveis)
+            apresentar_carta(
+                c, c.id in jogaveis, c.id in cortaveis, c.id in combinaveis
+            )
             for c in eu.mao
         ],
         topo=apresentar_carta(partida.topo),
@@ -95,7 +107,30 @@ def apresentar_mesa(partida: Partida, jogador_id: int) -> MesaVM:
             partida.regras.tempo_para_bater.total_seconds()
         ),
         pode_cortar=bool(cortaveis),
+        topo_id=partida.topo.id,
+        janela_id=(
+            partida.janela_nove_aberta_em.isoformat()
+            if partida.janela_nove_aberta_em
+            else str(partida.versao)
+        )
+        if partida.janela_nove_aberta
+        else "",
+        descarte_multiplo=partida.regras.permite_descarte_multiplo,
+        deve_duno=partida.deve_duno(eu),
     )
+
+
+def _combinaveis(partida: Partida, mao, jogaveis) -> set:
+    """Cartas que não podem abrir a jogada, mas podem acompanhar uma carta
+    jogável de mesmo valor num descarte de várias (H25)."""
+    if not partida.regras.permite_descarte_multiplo or not jogaveis:
+        return set()
+    valores = {(c.tipo, c.numero) for c in mao if c.id in jogaveis}
+    return {
+        c.id
+        for c in mao
+        if c.id not in jogaveis and (c.tipo, c.numero) in valores
+    }
 
 
 def _oponentes_em_ordem(partida: Partida, eu: Participante):
@@ -107,7 +142,9 @@ def _oponentes_em_ordem(partida: Partida, eu: Participante):
     ]
 
 
-def _oponente(partida: Partida, participante: Participante) -> OponenteVM:
+def _oponente(
+    partida: Partida, participante: Participante, jogador_id: int
+) -> OponenteVM:
     da_vez = participante is partida.participante_da_vez
     if participante.desconectado:
         situacao = "Sem conexão"
@@ -120,12 +157,14 @@ def _oponente(partida: Partida, participante: Participante) -> OponenteVM:
     else:
         situacao = "Robô" if participante.robo else "Aguardando"
     return OponenteVM(
+        jogador_id=participante.jogador_id,
         apelido=participante.apelido,
         avatar=avatar_vm(participante.avatar),
         cartas=len(participante.mao),
         situacao=situacao,
         destaque=da_vez or situacao == "Avisou Duno!",
         robo=participante.robo,
+        pode_denunciar=partida.deve_duno(participante),
     )
 
 
@@ -181,16 +220,18 @@ class EscolhaCorVM:
     partida_id: int
     carta: CartaVM
     opcoes: List[OpcaoCorVM]
+    carta_ids: List[int]
 
 
 def apresentar_escolha_de_cor(
-    partida: Partida, jogador_id: int, carta_id: Optional[int]
+    partida: Partida, jogador_id: int, carta_ids: List[int]
 ) -> EscolhaCorVM:
-    if carta_id is None:
+    if not carta_ids:
         raise JogadaInvalida("Selecione um curinga da sua mão.")
     eu = partida.participante(jogador_id)
-    carta = eu.carta(carta_id)
-    if not carta.eh_curinga:
+    cartas = [eu.carta(carta_id) for carta_id in carta_ids]
+    carta = next((c for c in cartas if c.eh_curinga), None)
+    if carta is None:
         raise JogadaInvalida("Só curingas pedem escolha de cor.")
     contagem = Counter(c.cor for c in eu.mao if c.cor)
     sugerida = contagem.most_common(1)[0][0] if contagem else Cor.VERMELHO
@@ -207,4 +248,5 @@ def apresentar_escolha_de_cor(
             )
             for cor in Cor
         ],
+        carta_ids=list(carta_ids),
     )

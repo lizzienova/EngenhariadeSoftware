@@ -120,13 +120,47 @@ def jogar(partida_id: int):
     return _voltar(partida_id)
 
 
+@bp.post("/descartar")
+@login_obrigatorio
+@uma_acao_por_vez_na_sala
+def descartar(partida_id: int):
+    """H25: uma carta ou várias de mesmo valor, na ordem escolhida."""
+    carta_ids = _cartas_selecionadas()
+    cor = request.form.get("cor")
+    if not carta_ids:
+        raise JogadaInvalida("Selecione uma carta da sua mão.")
+    if not cor and any(_eh_curinga(partida_id, c) for c in carta_ids):
+        return redirect(
+            url_for(
+                "partida.escolher_cor",
+                partida_id=partida_id,
+                cartas=",".join(str(c) for c in carta_ids),
+            )
+        )
+    casos().descartar_cartas.executar(
+        jogador_id(), partida_id, carta_ids, cor
+    )
+    return _voltar(partida_id)
+
+
+@bp.post("/denunciar")
+@login_obrigatorio
+@uma_acao_por_vez_na_sala
+def denunciar(partida_id: int):
+    alvo = request.form.get("alvo", type=int)
+    if alvo is None:
+        raise JogadaInvalida("Escolha quem você quer denunciar.")
+    casos().denunciar_duno.executar(jogador_id(), partida_id, alvo)
+    return _voltar(partida_id)
+
+
 @bp.get("/escolher-cor")
 @login_obrigatorio
 @uma_acao_por_vez_na_sala
 def escolher_cor(partida_id: int):
     partida = casos().obter_partida.executar(partida_id)
-    carta_id = request.args.get("carta", type=int)
-    tela = apresentar_escolha_de_cor(partida, jogador_id(), carta_id)
+    carta_ids = _ids(request.args.get("cartas") or request.args.get("carta"))
+    tela = apresentar_escolha_de_cor(partida, jogador_id(), carta_ids)
     return render_template("escolher_cor.html", tela=tela)
 
 
@@ -142,9 +176,10 @@ def comprar(partida_id: int):
 @login_obrigatorio
 @uma_acao_por_vez_na_sala
 def cortar(partida_id: int):
-    carta_id = request.form.get("carta_id", type=int)
-    if carta_id is None:
+    selecionadas = _cartas_selecionadas()
+    if len(selecionadas) != 1:
         raise JogadaInvalida("Selecione a carta idêntica para cortar.")
+    carta_id = selecionadas[0]
     casos().cortar_carta.executar(jogador_id(), partida_id, carta_id)
     return _voltar(partida_id)
 
@@ -163,6 +198,18 @@ def bater(partida_id: int):
 def avisar_duno(partida_id: int):
     casos().avisar_duno.executar(jogador_id(), partida_id)
     return _voltar(partida_id)
+
+
+def _ids(texto) -> list:
+    """'12,7,30' -> [12, 7, 30]; ignora o que não for número."""
+    return [int(p) for p in (texto or "").split(",") if p.strip().isdigit()]
+
+
+def _cartas_selecionadas() -> list:
+    """Cartas na ordem em que o jogador clicou (campo "ordem", preenchido
+    pela tela) ou, sem JavaScript, na ordem da mão."""
+    ordem = _ids(request.form.get("ordem"))
+    return ordem or request.form.getlist("carta_id", type=int)
 
 
 def _eh_curinga(partida_id: int, carta_id: int) -> bool:

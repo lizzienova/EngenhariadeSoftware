@@ -57,8 +57,8 @@ python scripts/gerar_capturas.py   # regenera as imagens de docs/telas
 | HU1 | H01 | Como jogador, quero criar um perfil com apelido e avatar, para que meus amigos me reconheçam na sala. | `CriarPerfil` | 1 |
 | HU2 | H03, H04 | Como jogador, quero criar uma sala ou entrar por código para jogar com a turma. | `CriarPartida`, `EntrarNaPartida`, `SairDaPartida`, `ConsultarLobby`, `EncerrarSalasExpiradas` | 2, 3 |
 | HU3 | H05 | Como anfitrião, quero iniciar a partida para que as cartas sejam embaralhadas e distribuídas. | `IniciarPartida`, `AdicionarRobo` | 3 |
-| HU4 | H07–H10 | Como jogador, quero jogar uma carta válida ou comprar do monte na minha vez. | `JogarCarta`, `ComprarCarta`, `ExecutarJogadasDosRobos` | 4, 5 |
-| HU5 | H11 | Como jogador, quero avisar "Duno!" quando ficar com uma carta. | `AvisarDuno` | 4 |
+| HU4 | H07–H10, H25 | Como jogador, quero descartar uma carta válida (ou várias de mesmo valor) ou comprar do monte na minha vez. | `DescartarCartas`, `JogarCarta`, `ComprarCarta`, `ExecutarJogadasDosRobos` | 4, 5 |
+| HU5 | H11 | Como jogador, quero avisar "Duno!" quando ficar com uma carta e denunciar quem esqueceu. | `AvisarDuno`, `DenunciarDuno` | 4 |
 | HU6 | H12 | Como jogador, quero ver o resultado e meu histórico de partidas. | `ConsultarHistorico`, `ObterPartida` | 6, 7 |
 | HU7 | H13–H16 | Como jogador, quero responder a um +2 ou +4 com outra carta permitida, para passar a compra adiante como fazemos em casa. | `JogarCarta`, `ComprarCarta` (com `RegrasDaCasa`) | 4 |
 | HU8 | H19, H20 | Como jogador, quero cortar com uma carta idêntica fora da minha vez e bater na mesa quando sair um 9, como fazemos em casa. | `CortarCarta`, `BaterNaMesa`, `ResolverJanelaDoNove` | 4 |
@@ -119,6 +119,27 @@ um +2 acumulado, um +2 idêntico corta e soma. Quando sai um **9**, todos
 têm 5 segundos para *Bater na mesa*: quem bate por último compra 1, e quem
 não bate a tempo também compra 1. Na janela do 9, só corta quem já bateu.
 A regra do 7 (silêncio) foi retirada, porque o jogo não tem voz.
+
+**Mesa (regras da casa e interação):**
+
+- **Descartar várias (H25):** cartas de mesmo valor (mesmo número ou mesma
+  ação), de qualquer cor, saem juntas. A primeira precisa combinar com a
+  mesa e a última define a cor; os efeitos de ações iguais somam (dois
+  pular pulam dois jogadores, dois +2 acumulam 4). Contra uma compra
+  acumulada, inverter e pular valem um por vez.
+- **Duno! por denúncia:** quem fica com 1 carta sem avisar só compra as 2
+  cartas de penalidade se outro jogador apertar *Denunciar*, o que vale
+  enquanto a pessoa estiver com 1 carta.
+- **Como jogar:** toque duplo numa carta descarta só ela; para várias,
+  toque nas cartas (a ordem aparece numerada) e em *Descartar*. Com
+  curinga, a escolha de cor aparece na própria mesa.
+- **Sem recarregar:** a mesa troca só o conteúdo quando alguém joga, com
+  animação da carta nova, aviso sonoro de jogada e de "sua vez", e a
+  contagem dos 5 segundos do 9 ao vivo. O som começa depois do primeiro
+  toque na página (regra dos navegadores) e pode ser desligado no botão
+  *Som*. Quem pede menos movimento no sistema não vê as animações.
+- **Celular:** as telas funcionam a partir de 360 px; na mesa, adversários
+  em duas colunas, tabuleiro compacto e mão logo abaixo.
 
 **Entidades:** `Jogador` (apelido e avatar), `Partida` (agregado com
 `Participante` e `Lance`) e
@@ -213,7 +234,7 @@ para montar as telas; isso continua apontando para dentro.
   se a mudança chega aos outros da sala em até 500 ms, se a sala B não
   recebe eventos da sala A e se WS sem criptografia é recusado.
 
-278 testes, com 99% de cobertura em `domain/` e `use_cases/`. O estilo é
+305 testes, com 99% de cobertura em `domain/` e `use_cases/`. O estilo é
 verificado com `flake8` (PEP-8, até 79 colunas).
 
 **Integração contínua (EN03):** a cada push e pull request para a `main`,

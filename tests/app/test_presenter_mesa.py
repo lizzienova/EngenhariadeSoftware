@@ -84,3 +84,30 @@ def test_mesa_marca_as_cartas_que_podem_cortar():
 
     assert mesa.pode_cortar
     assert [c.id for c in mesa.mao if c.cortavel] == [identica.id]
+
+
+def test_carta_de_mesmo_valor_pode_acompanhar_a_jogavel():
+    azul, verde, outra = num(Cor.AZUL, 7), num(Cor.VERDE, 7), num(Cor.VERDE, 3)
+    partida = partida_em_andamento(
+        [[azul, verde, outra], [num(Cor.AMARELO, 1)]], num(Cor.AZUL, 2)
+    )
+    partida.regras = RegrasDaCasa()
+
+    mesa = apresentar_mesa(partida, jogador_id=1)
+
+    por_id = {c.id: c for c in mesa.mao}
+    assert por_id[azul.id].jogavel
+    assert por_id[verde.id].combinavel and not por_id[verde.id].jogavel
+    assert not por_id[outra.id].combinavel
+    assert mesa.descarte_multiplo
+
+
+def test_adversario_devendo_duno_pode_ser_denunciado():
+    partida = partida_em_andamento(
+        [[num(Cor.AZUL, 1), num(Cor.AZUL, 2)], [num(Cor.VERDE, 7)]],
+        num(Cor.AZUL, 5),
+    )
+    partida.regras = RegrasDaCasa()
+    mesa = apresentar_mesa(partida, jogador_id=1)
+    assert mesa.oponentes[0].pode_denunciar
+    assert mesa.oponentes[0].jogador_id == 2

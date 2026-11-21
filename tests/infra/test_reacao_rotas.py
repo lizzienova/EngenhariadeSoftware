@@ -13,7 +13,7 @@ from infra.db.database import BancoDeDados
 from infra.repositories.repositorio_partidas_sqlite import (
     RepositorioPartidasSQLite,
 )
-from tests.fabricas import num, partida_em_andamento
+from tests.fabricas import curinga, num, partida_em_andamento
 from tests.fakes import EmbaralhadorQueNaoEmbaralha, RelogioFixo
 
 INICIO = datetime(2026, 11, 21, 10, 0)
@@ -75,7 +75,8 @@ class TestRotas:
         _salvar_mesa(app, janela_aberta=True)
         html = clientes[1].get("/partidas/1").get_data(as_text=True)
         assert "Bater na mesa" in html
-        assert 'data-janela-segundos="5"' in html
+        assert 'data-segundos="5"' in html
+        assert "data-contagem" in html
 
         clientes[1].post("/partidas/1/bater")
         assert _partida(app).bateram == [2]
@@ -135,3 +136,80 @@ class TestEN04QuemChegaPrimeiro:
             2,
             3,
         ]
+
+
+class TestDescarteEDenunciaPelasRotas:
+    def test_descartar_varias_na_ordem_escolhida(self, app, clientes):
+        azul, verde = num(Cor.AZUL, 9), num(Cor.VERDE, 9)
+        maos = [
+            [azul, verde, num(Cor.AMARELO, 1)],
+            [num(Cor.VERDE, 2), num(Cor.VERDE, 3)],
+            [num(Cor.VERDE, 4), num(Cor.VERDE, 6)],
+            [num(Cor.VERDE, 7), num(Cor.VERDE, 8)],
+        ]
+        _salvar_mesa(
+            app, janela_aberta=False, maos=maos, topo=num(Cor.AZUL, 5)
+        )
+        clientes[0].post(
+            "/partidas/1/descartar",
+            data={"ordem": f"{azul.id},{verde.id}"},
+        )
+        partida = _partida(app)
+        assert partida.descarte[-2:] == [azul, verde]
+        assert partida.cor_atual is Cor.VERDE
+
+    def test_descartar_curinga_sem_cor_pede_a_cor(self, app, clientes):
+        coringa = curinga()
+        maos = [
+            [coringa, num(Cor.AMARELO, 1)],
+            [num(Cor.VERDE, 2), num(Cor.VERDE, 3)],
+            [num(Cor.VERDE, 4), num(Cor.VERDE, 6)],
+            [num(Cor.VERDE, 7), num(Cor.VERDE, 8)],
+        ]
+        _salvar_mesa(
+            app, janela_aberta=False, maos=maos, topo=num(Cor.AZUL, 5)
+        )
+        resposta = clientes[0].post(
+            "/partidas/1/descartar",
+            data={"carta_id": coringa.id},
+            follow_redirects=True,
+        )
+        assert resposta.request.path == "/partidas/1/escolher-cor"
+        html = resposta.get_data(as_text=True)
+        assert f'name="ordem" value="{coringa.id}"' in html
+
+        clientes[0].post(
+            "/partidas/1/descartar",
+            data={"ordem": str(coringa.id), "cor": "verde"},
+        )
+        assert _partida(app).cor_atual is Cor.VERDE
+
+    def test_denunciar_quem_nao_avisou_duno(self, app, clientes):
+        maos = [
+            [num(Cor.VERDE, 1), num(Cor.VERDE, 2)],
+            [num(Cor.VERDE, 3)],
+            [num(Cor.VERDE, 4), num(Cor.VERDE, 6)],
+            [num(Cor.VERDE, 7), num(Cor.VERDE, 8)],
+        ]
+        _salvar_mesa(
+            app, janela_aberta=False, maos=maos, topo=num(Cor.AZUL, 5)
+        )
+        html = clientes[0].get("/partidas/1").get_data(as_text=True)
+        assert ">Denunciar</button>" in html
+        assert 'name="alvo" value="2"' in html
+
+        clientes[0].post("/partidas/1/denunciar", data={"alvo": 2})
+        assert len(_partida(app).participante(2).mao) == 3
+
+    def test_quem_deve_duno_ve_o_aviso(self, app, clientes):
+        maos = [
+            [num(Cor.VERDE, 1), num(Cor.VERDE, 2)],
+            [num(Cor.VERDE, 3)],
+            [num(Cor.VERDE, 4), num(Cor.VERDE, 6)],
+            [num(Cor.VERDE, 7), num(Cor.VERDE, 8)],
+        ]
+        _salvar_mesa(
+            app, janela_aberta=False, maos=maos, topo=num(Cor.AZUL, 5)
+        )
+        html = clientes[1].get("/partidas/1").get_data(as_text=True)
+        assert "antes que alguém denuncie" in html

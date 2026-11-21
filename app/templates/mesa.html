@@ -4,15 +4,30 @@
 {% block classe_corpo %}corpo-mesa{% endblock %}
 {% block corpo %}
 {% set erros = get_flashed_messages(category_filter=["erro"]) %}
-<div hidden data-versao-url="{{ url_for('partida.versao', partida_id=mesa.partida_id) }}" data-ws-url="{{ url_for('tempo_real.canal', partida_id=mesa.partida_id) }}" data-versao="{{ mesa.versao }}"></div>
-<div class="mesa">
+{#- A raiz guarda o que a tela precisa para se atualizar sem recarregar a
+    página e saber o que mudou (som e animação): ver js/tempo_real.js. -#}
+<div id="raiz-tempo-real" class="mesa"
+     data-tela="mesa"
+     data-versao-url="{{ url_for('partida.versao', partida_id=mesa.partida_id) }}"
+     data-ws-url="{{ url_for('tempo_real.canal', partida_id=mesa.partida_id) }}"
+     data-versao="{{ mesa.versao }}"
+     data-topo="{{ mesa.topo_id }}"
+     data-minha-vez="{{ 'sim' if mesa.minha_vez else 'nao' }}"
+     data-janela-id="{{ mesa.janela_id }}"
+     data-segundos="{{ mesa.segundos_para_bater }}"
+     data-erro="{{ 'sim' if erros else 'nao' }}">
   <header class="mesa-topo">
     <div class="mesa-topo__info">
       <span class="marca__logo" aria-hidden="true">D</span>
       <strong>{{ mesa.nome }}</strong>
       <span class="mesa-topo__codigo">{{ mesa.codigo }} · turno {{ mesa.turno }}</span>
     </div>
-    <a href="{{ url_for('lobby.index') }}" style="font-weight: 600; text-decoration: none; padding: 12px;">Voltar às partidas</a>
+    <div class="mesa-topo__acoes">
+      <button class="btn-som" type="button" data-som aria-pressed="true" title="Ligar ou desligar o som">
+        <span data-som-ligado>🔊 Som</span><span data-som-desligado hidden>🔇 Sem som</span>
+      </button>
+      <a href="{{ url_for('lobby.index') }}" class="mesa-topo__voltar">Voltar às partidas</a>
+    </div>
   </header>
 
   <div class="mesa-corpo">
@@ -25,6 +40,12 @@
             <span>{{ o.apelido }}</span>
             <span class="oponente__situacao">{{ o.situacao }}</span>
           </div>
+          {% if o.pode_denunciar %}
+          <form method="post" action="{{ url_for('partida.denunciar', partida_id=mesa.partida_id) }}" class="oponente__denunciar">
+            <input type="hidden" name="alvo" value="{{ o.jogador_id }}">
+            <button class="btn btn--denunciar" type="submit" title="{{ o.apelido }} está com 1 carta e não avisou Duno!">Denunciar</button>
+          </form>
+          {% endif %}
           <div class="oponente__cartas" aria-label="{{ o.cartas }} cartas">
             <span class="verso-mini" aria-hidden="true"></span>{{ o.cartas }}
           </div>
@@ -38,7 +59,7 @@
           <span class="legenda-mesa">Monte · {{ mesa.monte }} cartas</span>
         </div>
         <div class="monte-pilha">
-          <div class="monte-pilha__cartas">
+          <div class="monte-pilha__cartas" data-descarte>
             {% if mesa.cor_embaixo %}<span class="carta carta--g carta--{{ mesa.cor_embaixo }} descarte__baixo" aria-hidden="true"></span>{% endif %}
             {{ carta(mesa.topo, "g", "descarte__topo") }}
           </div>
@@ -51,37 +72,63 @@
         </dl>
       </section>
 
-      <div class="faixa{% if erros %} faixa--erro{% endif %}" role="status">
+      <div class="faixa{% if erros %} faixa--erro{% elif mesa.minha_vez %} faixa--vez{% endif %}" role="status" data-faixa>
         {{ erros[0] if erros else mesa.mensagem }}
       </div>
 
-      {% if mesa.janela_nove_aberta and not mesa.ja_bati %}
-      <form method="post" action="{{ url_for('partida.bater', partida_id=mesa.partida_id) }}" class="bater-na-mesa" data-janela-segundos="{{ mesa.segundos_para_bater }}">
-        <button class="btn btn--duno btn--g" type="submit">Bater na mesa</button>
-        <span class="legenda-mesa">Você tem {{ mesa.segundos_para_bater }} segundos.</span>
-      </form>
-      {% elif mesa.janela_nove_aberta %}
-      <div hidden data-janela-segundos="{{ mesa.segundos_para_bater }}"></div>
+      {% if mesa.deve_duno %}
+      <p class="aviso-duno" role="alert">Você está com 1 carta: avise <strong>Duno!</strong> antes que alguém denuncie.</p>
       {% endif %}
 
-      <form method="post" action="{{ url_for('partida.jogar', partida_id=mesa.partida_id) }}" aria-label="Sua mão">
+      {% if mesa.janela_nove_aberta %}
+      <div class="bater-na-mesa">
+        {% if not mesa.ja_bati %}
+        <form method="post" action="{{ url_for('partida.bater', partida_id=mesa.partida_id) }}">
+          <button class="btn btn--duno btn--g" type="submit">Bater na mesa</button>
+        </form>
+        {% endif %}
+        <div class="contagem" aria-live="polite">
+          <span class="contagem__numero" data-contagem>{{ mesa.segundos_para_bater }}</span>
+          <span class="legenda-mesa">segundos para bater</span>
+        </div>
+      </div>
+      {% endif %}
+
+      <form method="post" action="{{ url_for('partida.descartar', partida_id=mesa.partida_id) }}" aria-label="Sua mão" data-mao>
+        <input type="hidden" name="ordem" value="" data-ordem>
         <div class="mao-cabecalho">
           <h2>Sua mão · {{ mesa.mao|length }} {{ "carta" if mesa.mao|length == 1 else "cartas" }}</h2>
           <div class="mao-acoes">
             <button class="btn btn--vazado" type="submit" formaction="{{ url_for('partida.comprar', partida_id=mesa.partida_id) }}"{% if not mesa.minha_vez %} disabled{% endif %}>{{ mesa.texto_comprar }}</button>
-            <button class="btn btn--claro" type="submit"{% if not mesa.minha_vez %} disabled{% endif %}>Jogar carta</button>
+            <button class="btn btn--claro" type="submit" data-descartar{% if not mesa.minha_vez %} disabled{% endif %}>Descartar</button>
             {% if mesa.pode_cortar %}
-            <button class="btn btn--vazado" type="submit" formaction="{{ url_for('partida.cortar', partida_id=mesa.partida_id) }}">Cortar</button>
+            <button class="btn btn--vazado" type="submit" formaction="{{ url_for('partida.cortar', partida_id=mesa.partida_id) }}" data-cortar>Cortar</button>
             {% endif %}
-            <button class="btn btn--duno" type="submit" formaction="{{ url_for('partida.avisar_duno', partida_id=mesa.partida_id) }}">Duno!</button>
+            <button class="btn btn--duno{% if mesa.deve_duno %} btn--pulsar{% endif %}" type="submit" formaction="{{ url_for('partida.avisar_duno', partida_id=mesa.partida_id) }}">Duno!</button>
           </div>
+        </div>
+        <p class="mao-dica">
+          {% if mesa.minha_vez %}Toque duas vezes numa carta para descartá-la{% if mesa.descarte_multiplo %}, ou selecione várias de mesmo valor e toque em Descartar{% endif %}.
+          {% elif mesa.pode_cortar %}Você tem uma carta idêntica à da mesa: selecione-a e toque em Cortar.
+          {% else %}Aguarde a sua vez.{% endif %}
+        </p>
+        <div class="cor-inline" data-cor-inline hidden>
+          <span>Escolha a próxima cor:</span>
+          {% for valor, nome in [("vermelho", "Vermelho"), ("amarelo", "Amarelo"), ("verde", "Verde"), ("azul", "Azul")] %}
+          <button class="btn amostra-botao amostra-botao--{{ valor }}" type="submit" name="cor" value="{{ valor }}">{{ nome }}</button>
+          {% endfor %}
+          <button class="btn btn--vazado" type="button" data-cor-cancelar>Cancelar</button>
         </div>
         <div class="mao">
           {% for c in mesa.mao %}
-          <label class="escolha-carta escolha-carta--{{ 'jogavel' if c.jogavel or c.cortavel else 'bloqueada' }}">
-            <input type="radio" name="carta_id" value="{{ c.id }}"{% if not c.jogavel and not c.cortavel %} disabled{% endif %}>
+          {% set ativa = c.jogavel or c.cortavel or c.combinavel %}
+          <label class="escolha-carta escolha-carta--{{ 'jogavel' if c.jogavel or c.cortavel else ('combinavel' if c.combinavel else 'bloqueada') }}">
+            <input type="checkbox" name="carta_id" value="{{ c.id }}"
+                   data-jogavel="{{ 'sim' if c.jogavel else 'nao' }}"
+                   data-curinga="{{ 'sim' if c.curinga else 'nao' }}"{% if not ativa %} disabled{% endif %}>
             {{ carta(c) }}
-            <span class="sr-only">{{ c.nome }}{{ ", jogável" if c.jogavel else (", pode cortar" if c.cortavel else ", não jogável") }}</span>
+            <span class="escolha-carta__ordem" aria-hidden="true"></span>
+            <span class="sr-only">{{ c.nome }}{{ ", jogável" if c.jogavel else (", pode cortar" if c.cortavel else (", pode acompanhar outra carta igual" if c.combinavel else ", não jogável")) }}</span>
           </label>
           {% endfor %}
         </div>

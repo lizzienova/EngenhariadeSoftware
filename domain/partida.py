@@ -322,19 +322,7 @@ class Partida:
         self._exigir_janela_fechada()
         participante = self._exigir_vez(jogador_id)
         carta = participante.carta(carta_id)
-        if not self.pode_jogar(carta):
-            if self.compra_acumulada:
-                raise JogadaInvalida(
-                    f"{carta.nome} não responde à compra acumulada de "
-                    f"{self.compra_acumulada}. Responda com outra carta "
-                    "permitida ou compre."
-                )
-            raise JogadaInvalida(
-                f"{carta.nome} não combina com {self.topo.nome} "
-                f"(cor atual: {self.cor_atual.nome})."
-            )
-        if carta.eh_curinga and cor_escolhida is None:
-            raise JogadaInvalida("Escolha a cor do curinga.")
+        self._validar_primeira_carta(carta, cor_escolhida)
 
         participante.mao.remove(carta)
         self.descarte.append(carta)
@@ -345,6 +333,117 @@ class Partida:
         self._registrar(texto)
         self._depois_de_descartar(participante, carta, embaralhador, agora)
         return carta
+
+    def descartar(
+        self,
+        jogador_id: int,
+        carta_ids: List[int],
+        embaralhador: Embaralhador,
+        cor_escolhida: Optional[Cor] = None,
+        agora: Optional[datetime] = None,
+    ) -> List[Carta]:
+        """H25: descarta de uma vez várias cartas de mesmo valor.
+
+        As cartas valem na ordem escolhida: a primeira precisa combinar com
+        a mesa e a última define a cor. Os efeitos de ações iguais somam
+        (dois pular pulam dois jogadores; dois +2 valem 4). Com uma carta
+        só, é a jogada normal.
+        """
+        if not carta_ids:
+            raise JogadaInvalida("Selecione ao menos uma carta.")
+        if len(carta_ids) == 1:
+            return [
+                self.jogar_carta(
+                    jogador_id, carta_ids[0], embaralhador, cor_escolhida,
+                    agora,
+                )
+            ]
+        if not self.regras.permite_descarte_multiplo:
+            raise JogadaInvalida("Nesta sala, descarte uma carta por vez.")
+        if len(set(carta_ids)) != len(carta_ids):
+            raise JogadaInvalida("A mesma carta foi escolhida duas vezes.")
+        if agora is not None:
+            self.resolver_janela_do_nove(agora, embaralhador)
+        self._exigir_janela_fechada()
+        participante = self._exigir_vez(jogador_id)
+        cartas = [participante.carta(carta_id) for carta_id in carta_ids]
+        primeira = cartas[0]
+        if any(not _mesmo_valor(carta, primeira) for carta in cartas[1:]):
+            raise JogadaInvalida(
+                "Para descartar juntas, as cartas precisam ter o mesmo "
+                "valor (o mesmo número ou a mesma ação)."
+            )
+        if self.compra_acumulada and primeira.tipo in (
+            TipoCarta.INVERTER,
+            TipoCarta.PULAR,
+        ):
+            raise JogadaInvalida(
+                "Contra a compra acumulada, responda com um inverter ou um "
+                "pular por vez."
+            )
+        self._validar_primeira_carta(primeira, cor_escolhida)
+
+        for carta in cartas:
+            participante.mao.remove(carta)
+            self.descarte.append(carta)
+        ultima = cartas[-1]
+        self.cor_atual = cor_escolhida if ultima.eh_curinga else ultima.cor
+        nomes = ", ".join(carta.nome for carta in cartas)
+        texto = (
+            f"{participante.apelido} descartou {len(cartas)} cartas: "
+            f"{nomes}"
+        )
+        if ultima.eh_curinga:
+            texto += f" → {self.cor_atual.nome}"
+        self._registrar(texto)
+
+        if not participante.mao:
+            self._finalizar(participante, agora)
+            return cartas
+        self._verificar_duno(participante, embaralhador)
+        self._aplicar_efeito_de_varias(primeira, len(cartas), embaralhador)
+        if self.regras.bate_no_nove and primeira.numero == 9:
+            self._abrir_janela_do_nove(agora)
+        return cartas
+
+    def denunciar_duno(
+        self,
+        denunciante_id: int,
+        denunciado_id: int,
+        embaralhador: Embaralhador,
+    ) -> None:
+        """Quem ficou com 1 carta sem avisar "Duno!" compra a penalidade
+        quando outro jogador denuncia (vale enquanto tiver 1 carta)."""
+        self._exigir_status(
+            StatusPartida.EM_ANDAMENTO, "A partida não está em andamento."
+        )
+        if not self.regras.duno_por_denuncia:
+            raise JogadaInvalida(
+                "Nesta sala, a penalidade do Duno! é automática."
+            )
+        denunciante = self.participante(denunciante_id)
+        denunciado = self.participante(denunciado_id)
+        if denunciante is denunciado:
+            raise JogadaInvalida("Você não pode denunciar a si mesmo.")
+        if not self.deve_duno(denunciado):
+            raise JogadaInvalida(
+                f"{denunciado.apelido} não está devendo o Duno!."
+            )
+        penalidade = self.regras.penalidade_sem_duno
+        self._comprar_para(denunciado, penalidade, embaralhador)
+        self._registrar(
+            f"{denunciante.apelido} denunciou {denunciado.apelido}, que não "
+            f"avisou Duno! e comprou {penalidade} cartas"
+        )
+
+    def deve_duno(self, participante: Participante) -> bool:
+        """Está com 1 carta, não avisou "Duno!" e pode ser denunciado."""
+        return (
+            self.regras.duno_por_denuncia
+            and self.status is StatusPartida.EM_ANDAMENTO
+            and len(participante.mao) == 1
+            and not participante.avisou_duno
+        )
 
     def cortar(
         self,
@@ -488,6 +587,8 @@ class Partida:
     ) -> None:
         if len(participante.mao) != 1 or participante.avisou_duno:
             return
+        if self.regras.duno_por_denuncia:
+            return  # a penalidade só vem se outro jogador denunciar
         penalidade = self.regras.penalidade_sem_duno
         self._comprar_para(participante, penalidade, embaralhador)
         self._registrar(
@@ -560,6 +661,52 @@ class Partida:
             self._registrar(
                 f"{participante.apelido} {motivo} e comprou {quantidade}"
             )
+
+    def _validar_primeira_carta(
+        self, carta: Carta, cor_escolhida: Optional[Cor]
+    ) -> None:
+        if not self.pode_jogar(carta):
+            if self.compra_acumulada:
+                raise JogadaInvalida(
+                    f"{carta.nome} não responde à compra acumulada de "
+                    f"{self.compra_acumulada}. Responda com outra carta "
+                    "permitida ou compre."
+                )
+            raise JogadaInvalida(
+                f"{carta.nome} não combina com {self.topo.nome} "
+                f"(cor atual: {self.cor_atual.nome})."
+            )
+        if carta.eh_curinga and cor_escolhida is None:
+            raise JogadaInvalida("Escolha a cor do curinga.")
+
+    def _aplicar_efeito_de_varias(
+        self, carta: Carta, quantidade: int, embaralhador: Embaralhador
+    ) -> None:
+        """Efeitos de várias cartas iguais somam (decisão do grupo)."""
+        valores = {TipoCarta.MAIS_DOIS: 2, TipoCarta.CURINGA_MAIS_QUATRO: 4}
+        dois_jogadores = len(self.participantes) == 2
+        if carta.tipo in valores:
+            total = valores[carta.tipo] * quantidade
+            if self.regras.acumula_compra:
+                self.compra_acumulada += total
+                self._passar_compra(self._indice_apos(1))
+            else:
+                self._fazer_proximo_comprar(total, embaralhador)
+        elif carta.tipo is TipoCarta.PULAR or (
+            carta.tipo is TipoCarta.INVERTER and dois_jogadores
+        ):
+            # Com dois jogadores, inverter funciona como pular.
+            self._registrar(f"{quantidade} vezes pulado(s)")
+            self._avancar(quantidade + 1)
+        elif carta.tipo is TipoCarta.INVERTER:
+            if quantidade % 2:
+                self.sentido *= -1
+                self._registrar("O sentido do jogo foi invertido")
+            else:
+                self._registrar("O sentido do jogo voltou ao que era")
+            self._avancar(1)
+        else:
+            self._avancar(1)
 
     def _exigir_janela_fechada(self) -> None:
         if self.janela_nove_aberta:
@@ -670,3 +817,8 @@ class Partida:
 
     def _mudou(self) -> None:
         self.versao += 1
+
+
+def _mesmo_valor(carta: Carta, outra: Carta) -> bool:
+    """Mesmo número ou mesma ação, de qualquer cor (H25)."""
+    return carta.tipo is outra.tipo and carta.numero == outra.numero

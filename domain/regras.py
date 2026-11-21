@@ -23,6 +23,10 @@ class Regras(ABC):
     bate_no_nove = False
     tempo_para_bater = timedelta(seconds=5)
     penalidade_bater = 1
+    # H25: descartar de uma vez várias cartas de mesmo valor.
+    permite_descarte_multiplo = False
+    # Penalidade do "Duno!" só quando outro jogador denuncia.
+    duno_por_denuncia = False
     penalidade_sem_duno = 2
 
     @abstractmethod
@@ -85,6 +89,8 @@ class RegrasDaCasa(RegrasClassicas):
     acumula_compra = True
     permite_corte = True
     bate_no_nove = True
+    permite_descarte_multiplo = True
+    duno_por_denuncia = True
 
     def pode_responder_compra(
         self, carta: Carta, topo: Carta, cor_atual: Cor

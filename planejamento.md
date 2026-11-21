@@ -851,6 +851,38 @@ Regere as capturas com scripts/gerar_capturas.py se as telas mudaram.
 
 ---
 
+### Leva extra — pedidos do grupo depois da entrega (21/11/2026) ✅ concluída
+
+**Pedidos:** descartar várias cartas (inclusive pular e inverter); toque
+duplo para jogar; botão *Descartar* no lugar de *Jogar carta*; penalidade
+do Duno! só por denúncia; som e animação para jogada, vez e contagem do 9;
+e conferir o jogo no celular.
+
+| Pergunta | Decisão |
+| -------- | ------- |
+| Quais cartas descartam juntas? | Mesmo valor (mesmo número ou mesma ação), de qualquer cor. |
+| Efeitos de ações iguais juntas | Somam (dois pular pulam dois; dois inverter voltam ao sentido; dois +2 valem 4). |
+| Até quando denunciar o Duno! | Enquanto a pessoa estiver com 1 carta sem ter avisado. |
+| Ajustar para celular junto? | Sim. |
+
+**Como ficou:** `Partida.descartar` (H25) e `Partida.denunciar_duno`, com as
+regras ligadas em `RegrasDaCasa` (`permite_descarte_multiplo`,
+`duno_por_denuncia`); as regras clássicas não mudaram. A mesa passou a se
+atualizar e a enviar jogadas sem recarregar a página, o que mantém o som
+liberado durante a partida. Decisões tomadas sem perguntar: contra uma
+compra acumulada, inverter e pular valem um por vez; se a primeira carta
+tocada só acompanha, a tela põe uma jogável na frente.
+
+**Verificação:** além dos testes automatizados, dois roteiros num navegador
+real (Edge sem janela, controlado pelo protocolo de depuração) conferiram
+toque duplo, seleção numerada, descarte de várias, curinga com cor na mesa,
+denúncia, atualização por WebSocket sem recarregar, contagem do 9 e
+ausência de erros de JavaScript. O som não pôde ser ouvido no navegador
+sem janela. Uma conferência anterior de "celular" estava errada: o navegador
+sem janela não desce abaixo de ~492 px, então as fotos cortavam a página;
+as fotos corretas, com a página num quadro de 360 px, mostram que as telas
+cabem.
+
 ## 7. Mapa etapa × Jira
 
 | Etapa | Itens do backlog | Sprint |

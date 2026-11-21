@@ -34,6 +34,8 @@ from use_cases.consultar_partidas import ConsultarLobby, ObterPartida
 from use_cases.criar_partida import CriarPartida
 from use_cases.cortar_carta import CortarCarta
 from use_cases.criar_perfil import CriarPerfil
+from use_cases.denunciar_duno import DenunciarDuno
+from use_cases.descartar_cartas import DescartarCartas
 from use_cases.encerrar_salas_expiradas import EncerrarSalasExpiradas
 from use_cases.entrar_na_partida import EntrarNaPartida, SairDaPartida
 from use_cases.executar_jogadas_dos_robos import ExecutarJogadasDosRobos
@@ -69,6 +71,8 @@ class CasosDeUso:
     cortar_carta: CortarCarta
     bater_na_mesa: BaterNaMesa
     resolver_janela_do_nove: ResolverJanelaDoNove
+    descartar_cartas: DescartarCartas
+    denunciar_duno: DenunciarDuno
 
 
 def montar_casos_de_uso(
@@ -117,6 +121,8 @@ def montar_casos_de_uso(
         resolver_janela_do_nove=ResolverJanelaDoNove(
             partidas, embaralhador, relogio
         ),
+        descartar_cartas=DescartarCartas(partidas, embaralhador, relogio),
+        denunciar_duno=DenunciarDuno(partidas, embaralhador),
     )
 
 

@@ -37,10 +37,16 @@ class CartaVM:
     forma: Optional[str]
     jogavel: bool = False
     cortavel: bool = False
+    curinga: bool = False
+    # Pode acompanhar outra carta de mesmo valor num descarte (H25).
+    combinavel: bool = False
 
 
 def apresentar_carta(
-    carta: Carta, jogavel: bool = False, cortavel: bool = False
+    carta: Carta,
+    jogavel: bool = False,
+    cortavel: bool = False,
+    combinavel: bool = False,
 ) -> CartaVM:
     if carta.tipo is TipoCarta.NUMERO:
         texto = str(carta.numero)
@@ -57,4 +63,6 @@ def apresentar_carta(
         forma=FORMAS.get(carta.cor),
         jogavel=jogavel,
         cortavel=cortavel,
+        curinga=carta.eh_curinga,
+        combinavel=combinavel,
     )

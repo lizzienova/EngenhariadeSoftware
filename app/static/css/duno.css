@@ -555,3 +555,99 @@ p { margin: 0; }
 
 /* ---------- Bater na mesa (H20) ---------- */
 .bater-na-mesa { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+
+/* ---------- Mesa: som, denúncia, descarte de várias, contagem ---------- */
+.mesa-topo__acoes { display: flex; align-items: center; gap: 8px; }
+.mesa-topo__voltar { font-weight: 600; text-decoration: none; padding: 12px; }
+.btn-som {
+  background: transparent; color: #FFFFFF; border: 1px solid rgba(255, 255, 255, .35);
+  border-radius: 999px; padding: 8px 14px; font: inherit; font-size: 14px; cursor: pointer;
+}
+.btn-som:focus-visible { outline: 3px solid var(--destaque); outline-offset: 2px; }
+.faixa--vez { border-color: var(--destaque); background: rgba(242, 194, 48, .2); }
+.aviso-duno {
+  margin: 0; padding: 12px 16px; border-radius: 12px; font-size: 15px;
+  background: rgba(200, 55, 47, .22); border: 1px solid #E77B74;
+}
+.oponente__denunciar { margin: 0; }
+.btn--denunciar {
+  min-height: 36px; padding: 0 12px; font-size: 13px; font-weight: 700;
+  background: #C8372F; color: #FFFFFF; border-radius: 999px;
+}
+.btn--pulsar { animation: pulsar 1s ease-in-out infinite; }
+.mao-dica { margin: 0; font-size: 13px; color: var(--texto-mesa-2); }
+.cor-inline {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px;
+  border-radius: 12px; background: var(--mesa-800); border: 1px solid rgba(255, 255, 255, .15);
+}
+.cor-inline[hidden] { display: none; }
+.amostra-botao { color: #FFFFFF; font-weight: 700; border: 2px solid #FFFFFF; }
+.amostra-botao--vermelho { background: var(--c-vermelho); }
+.amostra-botao--amarelo { background: var(--c-amarelo); color: var(--mesa-900); }
+.amostra-botao--verde { background: var(--c-verde); }
+.amostra-botao--azul { background: var(--c-azul); }
+.escolha-carta { position: relative; }
+.escolha-carta--combinavel .carta { opacity: .8; }
+.escolha-carta__ordem { display: none; }
+.escolha-carta[data-ordem] .escolha-carta__ordem {
+  display: flex; align-items: center; justify-content: center;
+  position: absolute; top: -34px; left: 50%; transform: translateX(-50%);
+  width: 26px; height: 26px; border-radius: 50%;
+  background: var(--destaque); color: var(--mesa-900); font-weight: 700; font-size: 14px;
+}
+.escolha-carta[data-ordem] .escolha-carta__ordem::after { content: attr(data-ordem); }
+.bater-na-mesa form { margin: 0; }
+.contagem { display: flex; align-items: baseline; gap: 8px; }
+.contagem__numero {
+  font-family: var(--fonte-titulo); font-weight: 700; font-size: 40px;
+  color: var(--destaque); min-width: 1.2em; text-align: center;
+}
+
+/* Animações: carta nova na mesa, aviso de vez e botão do Duno!. */
+@keyframes entrada {
+  from { transform: translateY(-40px) rotate(-12deg) scale(1.15); opacity: .2; }
+  to { transform: rotate(4deg); opacity: 1; }
+}
+@keyframes pulso {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(242, 194, 48, 0); }
+  50% { box-shadow: 0 0 0 8px rgba(242, 194, 48, .35); }
+}
+@keyframes pulsar {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.08); }
+}
+.anima-entrada { animation: entrada .45s ease-out; }
+.anima-pulso { animation: pulso .9s ease-in-out 2; }
+@media (prefers-reduced-motion: reduce) {
+  .anima-entrada, .anima-pulso, .btn--pulsar { animation: none; }
+  .carta { transition: none; }
+}
+
+/* ---------- Mesa no celular: tabuleiro compacto e mão logo abaixo ---------- */
+@media (max-width: 640px) {
+  .mesa-topo { padding: 10px 16px; }
+  .mesa-topo__voltar { padding: 8px 4px; }
+  .mesa-corpo { padding: 12px 16px; gap: 14px; }
+  .mesa-principal { gap: 14px; }
+  .oponentes { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .oponente { padding: 8px 10px; gap: 8px; flex-wrap: wrap; }
+  .oponente .avatar { width: 30px; height: 30px; font-size: 15px; }
+  .oponente__cartas { font-size: 17px; }
+  .oponente__cartas .verso-mini { display: none; }
+  .oponente__situacao { font-size: 12px; }
+  .oponente__nome span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .oponente__denunciar { order: 5; width: 100%; }
+  .oponente__denunciar .btn { width: 100%; }
+  .tabuleiro { flex: none; padding: 14px; gap: 18px; min-height: 0; border-radius: 18px; }
+  .lances { flex: none; }
+  .monte-pilha__cartas { width: 72px; height: 108px; }
+  .monte-pilha__cartas > .carta--g { --w: 72px; border-width: 3px; border-radius: 10px; }
+  .info-mesa { flex-direction: row; flex-wrap: wrap; gap: 10px 18px; min-width: 0; width: 100%; justify-content: center; }
+  .info-mesa dd { font-size: 15px; }
+  .mao { gap: 8px; padding-top: 34px; min-height: 0; }
+  .mao .carta { --w: 64px; border-width: 3px; border-radius: 10px; }
+  .escolha-carta input:checked + .carta { transform: translateY(-16px); }
+  .escolha-carta--jogavel .carta { transform: translateY(-6px); }
+  .escolha-carta[data-ordem] .escolha-carta__ordem { top: -30px; }
+  .mao-acoes .btn { flex: 1 1 auto; }
+}
