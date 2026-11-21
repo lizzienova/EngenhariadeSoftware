@@ -557,7 +557,7 @@ fake); jogadores da sala B não são notificados por mudanças da sala A
 
 ---
 
-### Etapa 7 — Sprint 2: EN02, H07, H08, H09 e EN03
+### Etapa 7 — Sprint 2: EN02, H07, H08, H09 e EN03 ✅ concluída
 
 A mecânica básica já existe (`RegrasClassicas`, `jogar_carta`,
 `comprar_carta`, inverter e pular). Pela seção 1.1, as HU4, HU5 e HU6 do
@@ -566,6 +566,15 @@ com testes e criar o CI**.
 
 **Atualiza no README:** tabela de histórias (coluna com H07–H12), badge do
 CI, números de testes e cobertura.
+
+**7a feita (21/11/2026):** as histórias H07 a H12 já existiam. Faltavam
+testes para: monte e descarte vazios e +2 com o monte acabando (H08);
+pular com 2 jogadores e a vez no sentido invertido (H09); +4 sem cor
+(H10); aviso com 2 cartas fora da vez (H11); a tela de resultado (H12);
+e a validação pela rota (EN02). Um teste revelou um defeito na rota de
+jogar: quem estava fora da vez e escolhia um curinga era levado à tela de
+escolher a cor antes de a jogada ser recusada. Corrigido; o servidor já
+recusava a jogada no fim.
 
 **Prompt 7a — Conferência das regras básicas:**
 

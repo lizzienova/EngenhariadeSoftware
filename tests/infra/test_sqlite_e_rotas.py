@@ -248,6 +248,36 @@ class TestRotas:
         depois = dono.get("/partidas/1/versao").get_json()["versao"]
         assert depois > antes
 
+    def test_en02_servidor_valida_cada_jogada(self, cliente):
+        dono = cliente.application.test_client()
+        dono.post("/perfil", data={"apelido": "dono"})
+        dono.post("/partidas", data={"nome": "Sala"})
+        cliente.post("/perfil", data={"apelido": "bia_cartas"})
+        cliente.post("/partidas/1/entrar")
+        dono.post("/partidas/1/iniciar")  # o sorteador fixo escolhe o dono
+
+        obter = cliente.application.extensions["duno"].obter_partida
+        antes = obter.executar(1)
+        do_dono = antes.participantes[0].mao[0].id
+        minha = antes.participantes[1].mao[0].id
+
+        # A primeira carta da bia é um curinga: fora da vez, ela não deve
+        # nem chegar à tela de escolher a cor.
+        assert antes.participantes[1].mao[0].eh_curinga
+        resposta = cliente.post(
+            "/partidas/1/jogar",
+            data={"carta_id": minha},
+            follow_redirects=True,
+        )
+        assert "escolher-cor" not in resposta.request.path
+        assert "Agora é a vez de dono" in resposta.get_data(as_text=True)
+
+        cliente.post("/partidas/1/jogar", data={"carta_id": do_dono})
+        depois = obter.executar(1)
+        assert depois.descarte == antes.descarte
+        assert depois.participantes[0].mao == antes.participantes[0].mao
+        assert depois.participantes[1].mao == antes.participantes[1].mao
+
     def test_sala_expirada_volta_ao_lobby_com_aviso(self, cliente, relogio):
         cliente.post("/perfil", data={"apelido": "bia_cartas"})
         cliente.post("/partidas", data={"nome": "Sala"})

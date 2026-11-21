@@ -1,5 +1,7 @@
 # Duno
 
+[![CI](https://github.com/lizzienova/EngenhariadeSoftware/actions/workflows/ci.yml/badge.svg)](https://github.com/lizzienova/EngenhariadeSoftware/actions/workflows/ci.yml)
+
 Trabalho 2 de Engenharia de Software: uma aplicação web em **Flask** para
 jogar **Duno**, uma variação de jogo de cartas por turnos, construída com
 **Clean Architecture**, princípios **SOLID** e testes unitários com **pytest**.
@@ -179,8 +181,14 @@ infra (SQLite)┘         ▲
   se a mudança chega aos outros da sala em até 500 ms, se a sala B não
   recebe eventos da sala A e se WS sem criptografia é recusado.
 
-192 testes, com 99% de cobertura em `domain/` e `use_cases/`. O estilo é
+202 testes, com 99% de cobertura em `domain/` e `use_cases/`. O estilo é
 verificado com `flake8` (PEP-8, até 79 colunas).
+
+**Integração contínua (EN03):** a cada push e pull request para a `main`,
+o GitHub Actions ([`.github/workflows/ci.yml`](.github/workflows/ci.yml))
+roda o `flake8` e os testes em Python 3.12 e 3.14, e falha se a
+cobertura de `domain/` e `use_cases/` ficar abaixo de 80% (Definition of
+Done). O workflow só lê o repositório: não faz deploy nem usa segredos.
 
 ## Uso de IA
 

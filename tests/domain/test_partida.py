@@ -472,3 +472,76 @@ class TestPresenca:
     def test_quem_nao_esta_na_partida_nao_da_sinal(self):
         with pytest.raises(EstadoInvalido):
             self._mesa().registrar_sinal(99, self.INICIO)
+
+
+class TestLacunasDaSprint2:
+    """Etapa 7a: casos do backlog (H08 a H11) que ainda não tinham teste."""
+
+    def test_h08_sem_monte_e_sem_descarte_para_repor_so_passa_a_vez(self):
+        partida = partida_em_andamento(
+            [[num(Cor.VERDE, 1)], [num(Cor.VERDE, 2)]], AZUL_5, monte=[]
+        )
+        assert partida.comprar_carta(1, EMB) is None
+        assert len(partida.participantes[0].mao) == 1
+        assert partida.vez == 1
+
+    def test_h08_mais_dois_com_monte_acabando_reaproveita_o_descarte(self):
+        carta = acao(TipoCarta.MAIS_DOIS, Cor.AZUL)
+        partida = partida_em_andamento(
+            [[carta, num(Cor.AZUL, 1)], [num(Cor.VERDE, 1)]],
+            AZUL_5,
+            monte=[num(Cor.AMARELO, 9)],
+        )
+        partida.descarte = [num(Cor.AMARELO, 1), num(Cor.AMARELO, 2), AZUL_5]
+        partida.avisar_duno(1)
+        partida.jogar_carta(1, carta.id, EMB)
+        assert len(partida.participantes[1].mao) == 3
+        assert partida.topo is carta
+
+    def test_h09_pular_com_dois_jogadores_volta_para_quem_jogou(self):
+        carta = acao(TipoCarta.PULAR, Cor.AZUL)
+        partida = partida_em_andamento(
+            [[carta, num(Cor.AZUL, 1), num(Cor.AZUL, 2)], [num(Cor.VERDE, 1)]],
+            AZUL_5,
+        )
+        partida.jogar_carta(1, carta.id, EMB)
+        assert partida.vez == 0
+
+    def test_h09_depois_de_inverter_a_vez_segue_no_sentido_contrario(self):
+        inverter = acao(TipoCarta.INVERTER, Cor.AZUL)
+        do_terceiro = num(Cor.AZUL, 7)
+        partida = partida_em_andamento(
+            [
+                [inverter, num(Cor.AZUL, 1), num(Cor.AZUL, 2)],
+                [num(Cor.VERDE, 1), num(Cor.VERDE, 3)],
+                [do_terceiro, num(Cor.VERDE, 2), num(Cor.VERDE, 4)],
+            ],
+            AZUL_5,
+        )
+        partida.jogar_carta(1, inverter.id, EMB)
+        assert partida.vez == 2
+        partida.jogar_carta(3, do_terceiro.id, EMB)
+        assert partida.vez == 1
+
+    def test_h10_mais_quatro_sem_escolher_a_cor_e_recusado(self):
+        carta = acao(TipoCarta.CURINGA_MAIS_QUATRO)
+        partida = partida_em_andamento(
+            [[carta, num(Cor.AZUL, 1)], [num(Cor.VERDE, 1)]], AZUL_5
+        )
+        with pytest.raises(JogadaInvalida, match="Escolha a cor"):
+            partida.jogar_carta(1, carta.id, EMB)
+        assert carta in partida.participantes[0].mao
+        assert partida.vez == 0
+
+    def test_h11_avisar_com_duas_cartas_fora_da_vez_e_recusado(self):
+        partida = partida_em_andamento(
+            [[num(Cor.AZUL, 1)], [num(Cor.VERDE, 1), num(Cor.VERDE, 2)]],
+            AZUL_5,
+        )
+        with pytest.raises(JogadaInvalida, match="Você tem 2"):
+            partida.avisar_duno(2)
+
+    def test_h11_avisar_fora_de_uma_partida_em_andamento(self):
+        partida = sala(4, "ana", "bia")
+        with pytest.raises(EstadoInvalido, match="não está em andamento"):
+            partida.avisar_duno(1)

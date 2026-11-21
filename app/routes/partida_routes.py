@@ -131,5 +131,9 @@ def avisar_duno(partida_id: int):
 
 
 def _eh_curinga(partida_id: int, carta_id: int) -> bool:
+    """Só leva à escolha de cor quem está na vez; fora da vez, a jogada
+    segue para o caso de uso, que a recusa com a mensagem certa."""
     partida = casos().obter_partida.executar(partida_id)
+    if not partida.eh_vez_de(jogador_id()):
+        return False
     return partida.participante(jogador_id()).carta(carta_id).eh_curinga
