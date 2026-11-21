@@ -59,6 +59,11 @@ mostra o código com os botões *Copiar código* e *Compartilhar* e o contador
 de vagas (ex.: 3/4). Uma sala que fica 30 minutos sem a partida começar é
 encerrada; quem estava nela volta à tela de partidas com um aviso.
 
+**HU2 / H04 — entrar pelo código:** o código não diferencia maiúsculas
+de minúsculas. Os erros aparecem logo abaixo do campo, com o texto do
+backlog: *Sala não encontrada*, *Sala cheia* e *Partida em andamento,
+aguarde a próxima*.
+
 **Entidades:** `Jogador` (apelido e avatar), `Partida` (agregado com
 `Participante` e `Lance`) e
 `Carta` (com `Cor`, `TipoCarta` e o monte de dois baralhos, 216 cartas).
@@ -133,7 +138,7 @@ infra (SQLite)┘         ▲
 - `tests/infra/`: um teste de integração do SQLite e outro das rotas, que
   confirmam que as peças encaixam.
 
-142 testes, com 98% de cobertura em `domain/` e `use_cases/`. O estilo é
+149 testes, com 98% de cobertura em `domain/` e `use_cases/`. O estilo é
 verificado com `flake8` (PEP-8, até 79 colunas).
 
 ## Uso de IA

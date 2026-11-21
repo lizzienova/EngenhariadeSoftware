@@ -140,6 +140,35 @@ class TestRotas:
         assert "Copiar código" in html and "Compartilhar" in html
         assert "Iniciar partida" in html
 
+    def test_erro_do_codigo_aparece_abaixo_do_campo(self, cliente):
+        cliente.post("/perfil", data={"apelido": "bia_cartas"})
+        resposta = cliente.post(
+            "/partidas/entrar-por-codigo",
+            data={"codigo": "zzzzzz"},
+            follow_redirects=True,
+        )
+        html = resposta.get_data(as_text=True)
+        assert resposta.request.path == "/partidas"
+        assert 'id="erro-codigo" role="alert">Sala não encontrada<' in html
+        assert 'class="avisos"' not in html
+
+    def test_codigo_em_minusculas_entra_na_sala(self, cliente):
+        dono = cliente.application.test_client()
+        dono.post("/perfil", data={"apelido": "dono"})
+        html = dono.post(
+            "/partidas", data={"nome": "Sala"}, follow_redirects=True
+        ).get_data(as_text=True)
+        codigo = re.search(r'id="codigo-sala">([A-Z2-9]{6})<', html).group(1)
+
+        cliente.post("/perfil", data={"apelido": "bia_cartas"})
+        resposta = cliente.post(
+            "/partidas/entrar-por-codigo",
+            data={"codigo": codigo.lower()},
+            follow_redirects=True,
+        )
+        assert resposta.request.path == "/partidas/1"
+        assert "bia_cartas (você)" in resposta.get_data(as_text=True)
+
     def test_sala_expirada_volta_ao_lobby_com_aviso(self, cliente, relogio):
         cliente.post("/perfil", data={"apelido": "bia_cartas"})
         cliente.post("/partidas", data={"nome": "Sala"})

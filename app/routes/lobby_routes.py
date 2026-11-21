@@ -1,9 +1,21 @@
 """Tela 2 — Partidas (lobby)."""
 
-from flask import Blueprint, redirect, render_template, request, url_for
+from flask import (
+    Blueprint,
+    flash,
+    redirect,
+    render_template,
+    request,
+    url_for,
+)
 
 from app.presenters.telas import apresentar_lobby
 from app.routes._apoio import casos, jogador_id, login_obrigatorio
+from domain.excecoes import ErroDominio
+from use_cases.excecoes import NaoEncontrado
+
+# Erros da entrada por código aparecem logo abaixo do campo (H04).
+CATEGORIA_ERRO_CODIGO = "erro-codigo"
 
 bp = Blueprint("lobby", __name__, url_prefix="/partidas")
 
@@ -32,7 +44,11 @@ def criar():
 @login_obrigatorio
 def entrar_por_codigo():
     casos().encerrar_salas_expiradas.executar()
-    partida = casos().entrar_na_partida.executar(
-        jogador_id(), codigo=request.form.get("codigo", "")
-    )
+    try:
+        partida = casos().entrar_na_partida.executar(
+            jogador_id(), codigo=request.form.get("codigo", "")
+        )
+    except (ErroDominio, NaoEncontrado) as erro:
+        flash(str(erro), CATEGORIA_ERRO_CODIGO)
+        return redirect(url_for("lobby.index"))
     return redirect(url_for("partida.ver", partida_id=partida.id))

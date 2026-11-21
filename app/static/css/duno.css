@@ -100,7 +100,7 @@ p { margin: 0; }
 
 /* ---------- Criar perfil (H01) ---------- */
 .campo__rotulo { display: flex; justify-content: space-between; align-items: baseline; }
-.ajuda--erro { color: #B42318; font-weight: 600; }
+.ajuda.ajuda--erro { color: #B42318; font-weight: 600; }
 .avatares { border: 0; padding: 0; margin: 0; }
 .avatares legend { font-size: 14px; font-weight: 600; margin-bottom: 8px; padding: 0; }
 .avatares__grade { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; justify-items: center; }
@@ -238,7 +238,9 @@ p { margin: 0; }
 }
 
 /* ---------- Tela 2 · Lobby ---------- */
-.form-codigo { display: flex; gap: 8px; align-items: flex-end; }
+.form-codigo { display: flex; flex-direction: column; gap: 6px; }
+.form-codigo__linha { display: flex; gap: 8px; align-items: flex-end; }
+.form-codigo .ajuda--erro { margin: 0; max-width: 260px; }
 .form-codigo input {
   width: 120px; font-family: var(--fonte-mono) !important;
   text-transform: uppercase;

@@ -384,7 +384,7 @@ iniciada nunca expira; criar sala com max_jogadores 11 falha.
 
 ---
 
-### Etapa 4 — H04 Entrar na sala pelo código (2 pts, referência)
+### Etapa 4 — H04 Entrar na sala pelo código (2 pts, referência) ✅ concluída
 
 **Pronto quando:** as 4 mensagens de erro aparecem com o texto exato do
 backlog e o código é aceito em minúsculas.

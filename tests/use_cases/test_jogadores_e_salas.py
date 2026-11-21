@@ -108,19 +108,62 @@ class TestEntrarESairDaSala:
         EntrarNaPartida(partidas, jogadores).executar(bia.id, codigo="k7q2mx ")
         assert partidas.buscar_por_id(partida.id).tem_jogador(bia.id)
 
-    def test_codigo_inexistente(self, partidas, jogadores, bia):
-        with pytest.raises(NaoEncontrado, match="ZZZZ"):
-            EntrarNaPartida(partidas, jogadores).executar(
-                bia.id, codigo="ZZZZ"
-            )
+    def test_codigo_valido_entra_e_aparece_na_lista(
+        self, criar, partidas, jogadores, ana, bia
+    ):
+        partida = criar.executar(ana.id, "Sala")
+        EntrarNaPartida(partidas, jogadores).executar(
+            bia.id, codigo=partida.codigo
+        )
+        apelidos = [
+            p.apelido for p in partidas.buscar_por_id(partida.id).participantes
+        ]
+        assert apelidos == ["ana", "bia"]
 
-    def test_sala_cheia(self, criar, partidas, jogadores, ana, bia):
+    @pytest.mark.parametrize("codigo", ["ZZZZZZ", "", "   "])
+    def test_codigo_inexistente(self, partidas, jogadores, bia, codigo):
+        with pytest.raises(NaoEncontrado) as erro:
+            EntrarNaPartida(partidas, jogadores).executar(
+                bia.id, codigo=codigo
+            )
+        assert str(erro.value) == "Sala não encontrada"
+
+    def test_sala_com_10_jogadores_esta_cheia(
+        self, criar, partidas, jogadores, ana
+    ):
+        partida = criar.executar(ana.id, "Lotada", max_jogadores=10)
+        entrar = EntrarNaPartida(partidas, jogadores)
+        for numero in range(2, 11):
+            convidado = jogadores.salvar(Jogador(f"jog{numero}"))
+            entrar.executar(convidado.id, codigo=partida.codigo)
+        decimo_primeiro = jogadores.salvar(Jogador("atrasado"))
+        with pytest.raises(EstadoInvalido) as erro:
+            entrar.executar(decimo_primeiro.id, codigo=partida.codigo)
+        assert str(erro.value) == "Sala cheia"
+        assert len(partidas.buscar_por_id(partida.id).participantes) == 10
+
+    def test_partida_em_andamento(
+        self, criar, partidas, jogadores, embaralhador, relogio, ana, bia
+    ):
+        partida = criar.executar(ana.id, "Sala")
+        entrar = EntrarNaPartida(partidas, jogadores)
+        entrar.executar(bia.id, codigo=partida.codigo)
+        IniciarPartida(partidas, embaralhador, relogio).executar(
+            ana.id, partida.id
+        )
+        carol = jogadores.salvar(Jogador("carol"))
+        with pytest.raises(EstadoInvalido) as erro:
+            entrar.executar(carol.id, codigo=partida.codigo)
+        assert str(erro.value) == "Partida em andamento, aguarde a próxima"
+
+    def test_quem_ja_esta_na_sala_cheia_pode_reabrir(
+        self, criar, partidas, jogadores, ana, bia
+    ):
         partida = criar.executar(ana.id, "Dupla", max_jogadores=2)
         entrar = EntrarNaPartida(partidas, jogadores)
-        entrar.executar(bia.id, partida_id=partida.id)
-        carol = jogadores.salvar(Jogador("carol"))
-        with pytest.raises(EstadoInvalido, match="cheia"):
-            entrar.executar(carol.id, partida_id=partida.id)
+        entrar.executar(bia.id, codigo=partida.codigo)
+        entrar.executar(bia.id, codigo=partida.codigo)
+        assert len(partidas.buscar_por_id(partida.id).participantes) == 2
 
     def test_sair_da_sala(self, criar, partidas, jogadores, ana, bia):
         partida = criar.executar(ana.id, "Sala")

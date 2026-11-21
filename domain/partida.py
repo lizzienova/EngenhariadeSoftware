@@ -155,11 +155,16 @@ class Partida:
     # Comandos da sala de espera
     # ----------------------------------------------------------------
     def adicionar_jogador(self, jogador: Jogador) -> None:
-        self._exigir_sala_aberta()
+        """H04: as mensagens seguem o texto do backlog."""
         if self.tem_jogador(jogador.id):
             return
+        if self.status is StatusPartida.EM_ANDAMENTO:
+            raise EstadoInvalido("Partida em andamento, aguarde a próxima")
+        if self.status is StatusPartida.FINALIZADA:
+            raise EstadoInvalido("Esta partida já terminou.")
+        self._exigir_sala_aberta()
         if self.esta_cheia:
-            raise EstadoInvalido("A sala está cheia.")
+            raise EstadoInvalido("Sala cheia")
         self.participantes.append(
             Participante(
                 jogador.id, jogador.apelido, jogador.robo,

@@ -1,5 +1,5 @@
-"""HU2 — Como jogador, quero entrar numa sala (pela lista ou pelo
-código) para jogar com a turma."""
+"""HU2 / H04 — Como jogador, quero entrar em uma sala usando o código
+que meu amigo me enviou, para jogar na mesma partida."""
 
 from typing import Optional
 
@@ -30,10 +30,12 @@ class EntrarNaPartida:
     def _localizar(self, partida_id, codigo) -> Partida:
         if partida_id is not None:
             return obter_partida(self._partidas, partida_id)
+        # O código não diferencia maiúsculas de minúsculas (H04). A regra
+        # fica aqui, no caso de uso, para valer com qualquer repositório.
         codigo = (codigo or "").strip().upper()
         partida = self._partidas.buscar_por_codigo(codigo) if codigo else None
         if partida is None:
-            raise NaoEncontrado(f"Nenhuma sala com o código “{codigo}”.")
+            raise NaoEncontrado("Sala não encontrada")
         return partida
 
 

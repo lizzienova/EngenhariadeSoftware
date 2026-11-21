@@ -59,7 +59,7 @@ class TestSalaDeEspera:
 
     def test_sala_cheia_recusa_novo_jogador(self):
         partida = sala(2, "ana", "bia")
-        with pytest.raises(EstadoInvalido, match="cheia"):
+        with pytest.raises(EstadoInvalido, match="^Sala cheia$"):
             partida.adicionar_jogador(Jogador("carol", id=3))
 
     def test_entrar_duas_vezes_nao_duplica(self):

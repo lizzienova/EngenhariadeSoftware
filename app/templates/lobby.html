@@ -9,12 +9,19 @@
         <h1 class="titulo-pagina">Partidas abertas</h1>
         <p class="subtitulo">Salas aguardando jogadores. Entre em uma ou crie a sua.</p>
       </div>
+      {% set erros_codigo = get_flashed_messages(category_filter=["erro-codigo"]) %}
       <form class="form-codigo" method="post" action="{{ url_for('lobby.entrar_por_codigo') }}">
-        <div class="campo" style="gap: 6px;">
-          <label for="codigo" style="font-size: 12px;">Código da sala</label>
-          <input id="codigo" name="codigo" type="text" placeholder="K7Q2MX" maxlength="6" autocapitalize="characters" autocomplete="off" required>
+        <div class="form-codigo__linha">
+          <div class="campo" style="gap: 6px;">
+            <label for="codigo" style="font-size: 12px;">Código da sala</label>
+            <input id="codigo" name="codigo" type="text" placeholder="K7Q2MX" maxlength="6" autocapitalize="characters" autocomplete="off" required
+                   {% if erros_codigo %}aria-invalid="true" aria-describedby="erro-codigo"{% endif %}>
+          </div>
+          <button class="btn btn--contorno" type="submit">Entrar</button>
         </div>
-        <button class="btn btn--contorno" type="submit">Entrar</button>
+        {% if erros_codigo %}
+        <p class="ajuda ajuda--erro" id="erro-codigo" role="alert">{{ erros_codigo[0] }}</p>
+        {% endif %}
       </form>
     </div>
 
