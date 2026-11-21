@@ -11,8 +11,9 @@ from domain.carta import Carta, Cor, TipoCarta
 
 class Regras(ABC):
     min_jogadores = 2
-    max_jogadores = 6
+    max_jogadores = 10
     cartas_iniciais = 7
+    quantidade_baralhos = 2
     penalidade_sem_duno = 2
 
     @abstractmethod

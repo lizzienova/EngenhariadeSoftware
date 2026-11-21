@@ -43,7 +43,7 @@ python scripts/gerar_capturas.py   # regenera as imagens de docs/telas
 | HU6 | Como jogador, quero ver o resultado e meu histórico de partidas. | `ConsultarHistorico`, `ObterPartida` | 6, 7 |
 
 **Entidades:** `Jogador`, `Partida` (agregado com `Participante` e `Lance`) e
-`Carta` (com `Cor`, `TipoCarta` e o baralho de 108 cartas).
+`Carta` (com `Cor`, `TipoCarta` e o monte de dois baralhos, 216 cartas).
 
 ## Projeto de telas
 
@@ -111,7 +111,7 @@ infra (SQLite)┘         ▲
 - `tests/infra/`: um teste de integração do SQLite e outro das rotas, que
   confirmam que as peças encaixam.
 
-97 testes, com 98% de cobertura em `domain/` e `use_cases/`. O estilo é
+105 testes, com 98% de cobertura em `domain/` e `use_cases/`. O estilo é
 verificado com `flake8` (PEP-8, até 79 colunas).
 
 ## Uso de IA

@@ -170,7 +170,7 @@ class Partida:
                 "jogadores."
             )
 
-        self.monte = criar_baralho()
+        self.monte = criar_baralho(self.regras.quantidade_baralhos)
         embaralhador.embaralhar(self.monte)
         for _ in range(self.regras.cartas_iniciais):
             for participante in self.participantes:
@@ -252,9 +252,16 @@ class Partida:
     # Regras internas
     # ----------------------------------------------------------------
     def _virar_primeira_carta(self) -> Carta:
+        """Curinga e +4 voltam para o fundo do monte (backlog, H05).
+
+        Qualquer outra carta vale como primeira, mas o efeito dela NÃO é
+        aplicado: um +2, pular ou inverter virado no início não afeta o
+        primeiro jogador. Decisão provisória até a Etapa 0 do
+        planejamento.md confirmar a regra com o grupo.
+        """
         while True:
             carta = self.monte.pop()
-            if carta.tipo is TipoCarta.NUMERO:
+            if not carta.eh_curinga:
                 self.descarte = [carta]
                 self.cor_atual = carta.cor
                 return carta

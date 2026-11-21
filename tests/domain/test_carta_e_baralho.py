@@ -53,3 +53,18 @@ class TestBaralho:
     def test_cada_cor_tem_25_cartas(self):
         cores = Counter(c.cor for c in criar_baralho() if c.cor)
         assert set(cores.values()) == {25}
+
+    def test_dois_baralhos_tem_216_cartas_com_ids_unicos(self):
+        baralho = criar_baralho(2)
+        assert len(baralho) == 216
+        assert len({c.id for c in baralho}) == 216
+
+    def test_dois_baralhos_dobram_a_composicao(self):
+        tipos = Counter(c.tipo for c in criar_baralho(2))
+        assert tipos[TipoCarta.CURINGA] == 8
+        assert tipos[TipoCarta.CURINGA_MAIS_QUATRO] == 8
+        assert tipos[TipoCarta.NUMERO] == 152
+
+    def test_quantidade_menor_que_um_e_recusada(self):
+        with pytest.raises(ValueError):
+            criar_baralho(0)

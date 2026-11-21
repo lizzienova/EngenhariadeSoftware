@@ -1,5 +1,6 @@
 import pytest
 
+from domain.baralho import Embaralhador
 from domain.carta import Cor, TipoCarta
 from domain.excecoes import EstadoInvalido, ForaDaVez, JogadaInvalida
 from domain.jogador import Jogador
@@ -9,6 +10,26 @@ from tests.fakes import EmbaralhadorQueNaoEmbaralha
 
 EMB = EmbaralhadorQueNaoEmbaralha()
 AZUL_5 = num(Cor.AZUL, 5)
+
+
+class EmbaralhadorComProximas(Embaralhador):
+    """Põe uma carta de cada tipo pedido logo depois das cartas que serão
+    distribuídas, na ordem em que serão viradas."""
+
+    def __init__(self, tipos, distribuidas):
+        self._tipos = tipos
+        self._distribuidas = distribuidas
+        self.movidas = set()
+
+    def embaralhar(self, cartas):
+        escolhidas = []
+        for tipo in self._tipos:
+            carta = next(c for c in cartas if c.tipo is tipo)
+            cartas.remove(carta)
+            escolhidas.append(carta)
+        self.movidas = {c.id for c in escolhidas}
+        corte = len(cartas) - self._distribuidas
+        cartas[corte:corte] = list(reversed(escolhidas))
 
 
 def sala(max_jogadores=4, *apelidos):
@@ -27,7 +48,12 @@ class TestSalaDeEspera:
 
     def test_limite_de_jogadores_fora_da_regra(self):
         with pytest.raises(EstadoInvalido):
-            Partida(codigo="X", nome="Sala", anfitriao_id=1, max_jogadores=9)
+            Partida(codigo="X", nome="Sala", anfitriao_id=1, max_jogadores=11)
+
+    def test_aceita_ate_dez_jogadores(self):
+        apelidos = [f"jog{n}" for n in range(1, 11)]
+        partida = sala(10, *apelidos)
+        assert len(partida.participantes) == 10
 
     def test_sala_cheia_recusa_novo_jogador(self):
         partida = sala(2, "ana", "bia")
@@ -56,14 +82,43 @@ class TestIniciar:
         with pytest.raises(EstadoInvalido, match="pelo menos 2"):
             partida.iniciar(1, EMB)
 
-    def test_distribui_sete_cartas_e_vira_uma_carta_numerica(self):
+    def test_distribui_sete_cartas_e_vira_a_primeira_carta(self):
         partida = sala(4, "ana", "bia")
         partida.iniciar(1, EMB)
         assert partida.status is StatusPartida.EM_ANDAMENTO
         assert [len(p.mao) for p in partida.participantes] == [7, 7]
-        assert partida.topo.tipo is TipoCarta.NUMERO
+        assert not partida.topo.eh_curinga
         assert partida.cor_atual is partida.topo.cor
-        assert len(partida.monte) == 108 - 14 - 1
+
+    @pytest.mark.parametrize("jogadores", [2, 10])
+    def test_monte_tem_216_menos_maos_menos_a_primeira_carta(
+        self, jogadores
+    ):
+        apelidos = [f"jog{n}" for n in range(1, jogadores + 1)]
+        partida = sala(jogadores, *apelidos)
+        partida.iniciar(1, EMB)
+        assert len(partida.monte) == 216 - 7 * jogadores - 1
+
+    def test_curinga_e_mais_quatro_viram_e_voltam_ao_fundo_do_monte(self):
+        partida = sala(4, "ana", "bia")
+        embaralhador = EmbaralhadorComProximas(
+            [TipoCarta.CURINGA, TipoCarta.CURINGA_MAIS_QUATRO],
+            distribuidas=14,
+        )
+        partida.iniciar(1, embaralhador)
+        assert not partida.topo.eh_curinga
+        assert {c.id for c in partida.monte[:2]} == embaralhador.movidas
+        assert len(partida.monte) == 216 - 14 - 1
+
+    def test_primeira_carta_de_acao_vale_sem_aplicar_o_efeito(self):
+        partida = sala(4, "ana", "bia")
+        embaralhador = EmbaralhadorComProximas(
+            [TipoCarta.MAIS_DOIS], distribuidas=14
+        )
+        partida.iniciar(1, embaralhador)
+        assert partida.topo.tipo is TipoCarta.MAIS_DOIS
+        assert partida.vez == 0
+        assert [len(p.mao) for p in partida.participantes] == [7, 7]
 
     def test_nao_aceita_jogador_depois_de_iniciada(self):
         partida = sala(4, "ana", "bia")

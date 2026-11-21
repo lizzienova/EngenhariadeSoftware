@@ -5,6 +5,7 @@ from typing import List, Optional
 
 from app.presenters.avatares import cor_do_avatar
 from domain.partida import Partida, StatusPartida
+from domain.regras import Regras
 from use_cases.consultar_partidas import Lobby
 
 
@@ -61,7 +62,9 @@ def apresentar_lobby(lobby: Lobby) -> LobbyVM:
     return LobbyVM(
         abertas=[_resumo(p) for p in lobby.abertas],
         minhas=[_resumo(p) for p in lobby.minhas_ativas],
-        opcoes_max=list(range(2, 7)),
+        opcoes_max=list(
+            range(Regras.min_jogadores, Regras.max_jogadores + 1)
+        ),
     )
 
 

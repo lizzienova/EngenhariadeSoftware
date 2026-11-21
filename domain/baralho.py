@@ -21,10 +21,23 @@ class Embaralhador(ABC):
         """Reordena a lista no lugar."""
 
 
-def criar_baralho() -> List[Carta]:
-    """Cria as 108 cartas: por cor, um 0, dois de cada 1–9 e duas de
-    cada ação; mais 4 curingas e 4 curingas +4."""
+def criar_baralho(quantidade: int = 1) -> List[Carta]:
+    """Cria ``quantidade`` jogos completos de 108 cartas, com ids únicos
+    em todo o monte.
+
+    Cada jogo tem, por cor, um 0, dois de cada 1–9 e duas de cada ação;
+    mais 4 curingas e 4 curingas +4. A partida usa dois jogos (216 cartas).
+    """
+    if quantidade < 1:
+        raise ValueError("O monte precisa de pelo menos um baralho.")
     ids = count()
+    cartas: List[Carta] = []
+    for _ in range(quantidade):
+        cartas.extend(_um_jogo(ids))
+    return cartas
+
+
+def _um_jogo(ids) -> List[Carta]:
     cartas: List[Carta] = []
     for cor in Cor:
         cartas.append(Carta(next(ids), TipoCarta.NUMERO, cor, 0))
