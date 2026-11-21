@@ -5,6 +5,7 @@ import pytest
 from domain.excecoes import ErroDominio, EstadoInvalido
 from domain.jogador import Jogador
 from domain.partida import StatusPartida
+from domain.regras import RegrasDaCasa
 from tests.fakes import GeradorCodigoFixo, SorteadorFixo
 from use_cases.adicionar_robo import AdicionarRobo
 from use_cases.criar_partida import CriarPartida
@@ -77,6 +78,18 @@ class TestCriarPartida:
         assert salva.anfitriao_id == ana.id
         assert salva.tem_jogador(ana.id)
         assert salva.status is StatusPartida.AGUARDANDO
+
+    def test_usa_as_regras_escolhidas_no_container(
+        self, partidas, jogadores, gerador_codigo, relogio, ana
+    ):
+        criar = CriarPartida(
+            partidas, jogadores, gerador_codigo, relogio, RegrasDaCasa()
+        )
+        salva = partidas.buscar_por_id(criar.executar(ana.id, "Sala").id)
+        assert salva.regras.acumula_compra
+
+    def test_sem_regras_informadas_usa_as_classicas(self, criar, ana):
+        assert not criar.executar(ana.id, "Sala").regras.acumula_compra
 
     def test_registra_o_horario_de_criacao(self, criar, relogio, ana):
         assert criar.executar(ana.id, "Sala").criada_em == relogio.agora()

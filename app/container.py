@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from typing import Optional
 
 from domain.baralho import Embaralhador
+from domain.regras import RegrasDaCasa
 from domain.robo import EstrategiaRoboSimples
 from infra.db.database import BancoDeDados
 from infra.notificador_websocket import NotificadorWebSocket
@@ -87,7 +88,7 @@ def montar_casos_de_uso(
     return CasosDeUso(
         criar_perfil=CriarPerfil(jogadores),
         criar_partida=CriarPartida(
-            partidas, jogadores, gerador_codigo, relogio
+            partidas, jogadores, gerador_codigo, relogio, RegrasDaCasa()
         ),
         entrar_na_partida=EntrarNaPartida(partidas, jogadores),
         sair_da_partida=SairDaPartida(partidas),

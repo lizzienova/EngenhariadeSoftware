@@ -1,7 +1,10 @@
 """HU2 / H03 — Como jogador, quero criar uma sala e compartilhar um
 código, para jogar com meus amigos."""
 
+from typing import Optional
+
 from domain.partida import Partida
+from domain.regras import Regras, RegrasClassicas
 from use_cases._comum import obter_jogador
 from use_cases.portas import (
     GeradorCodigo,
@@ -20,11 +23,15 @@ class CriarPartida:
         jogadores: RepositorioJogadores,
         gerador_codigo: GeradorCodigo,
         relogio: Relogio,
+        regras: Optional[Regras] = None,
     ) -> None:
         self._partidas = partidas
         self._jogadores = jogadores
         self._gerador_codigo = gerador_codigo
         self._relogio = relogio
+        # As regras das salas novas são escolhidas no container (F04);
+        # a escolha pelo dono da sala é a H22, no Incremento 2.
+        self._regras = regras or RegrasClassicas()
 
     def executar(
         self,
@@ -41,6 +48,7 @@ class CriarPartida:
             max_jogadores=max_jogadores,
             privada=privada,
             criada_em=self._relogio.agora(),
+            regras=self._regras,
         )
         partida.adicionar_jogador(anfitriao)
         return self._partidas.salvar(partida)

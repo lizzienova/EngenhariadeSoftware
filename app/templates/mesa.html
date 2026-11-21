@@ -59,7 +59,7 @@
         <div class="mao-cabecalho">
           <h2>Sua mão · {{ mesa.mao|length }} {{ "carta" if mesa.mao|length == 1 else "cartas" }}</h2>
           <div class="mao-acoes">
-            <button class="btn btn--vazado" type="submit" formaction="{{ url_for('partida.comprar', partida_id=mesa.partida_id) }}"{% if not mesa.minha_vez %} disabled{% endif %}>Comprar carta</button>
+            <button class="btn btn--vazado" type="submit" formaction="{{ url_for('partida.comprar', partida_id=mesa.partida_id) }}"{% if not mesa.minha_vez %} disabled{% endif %}>{{ mesa.texto_comprar }}</button>
             <button class="btn btn--claro" type="submit"{% if not mesa.minha_vez %} disabled{% endif %}>Jogar carta</button>
             <button class="btn btn--duno" type="submit" formaction="{{ url_for('partida.avisar_duno', partida_id=mesa.partida_id) }}">Duno!</button>
           </div>

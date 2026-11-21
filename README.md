@@ -7,9 +7,10 @@ jogar **Duno**, uma variação de jogo de cartas por turnos, construída com
 **Clean Architecture**, princípios **SOLID** e testes unitários com **pytest**.
 
 > O jogo usa a mecânica-base (mesma cor, mesmo número/ação ou curinga),
-> com dois baralhos (216 cartas) e salas de 2 a 10 jogadores. As regras da
-> casa entram aos poucos, isoladas em `domain/regras.py`; as decisões do
-> grupo e o andamento ficam em [`planejamento.md`](planejamento.md).
+> com dois baralhos (216 cartas), salas de 2 a 10 jogadores e a primeira
+> regra da casa: o **acúmulo de +2 e +4**. As regras ficam isoladas em
+> `domain/regras.py`; as decisões do grupo e o andamento estão em
+> [`planejamento.md`](planejamento.md).
 
 ![Mesa de jogo](docs/telas/04-mesa-de-jogo.png)
 
@@ -58,6 +59,7 @@ python scripts/gerar_capturas.py   # regenera as imagens de docs/telas
 | HU4 | H07–H10 | Como jogador, quero jogar uma carta válida ou comprar do monte na minha vez. | `JogarCarta`, `ComprarCarta`, `ExecutarJogadasDosRobos` | 4, 5 |
 | HU5 | H11 | Como jogador, quero avisar "Duno!" quando ficar com uma carta. | `AvisarDuno` | 4 |
 | HU6 | H12 | Como jogador, quero ver o resultado e meu histórico de partidas. | `ConsultarHistorico`, `ObterPartida` | 6, 7 |
+| HU7 | H13–H16 | Como jogador, quero responder a um +2 ou +4 com outra carta permitida, para passar a compra adiante como fazemos em casa. | `JogarCarta`, `ComprarCarta` (com `RegrasDaCasa`) | 4 |
 
 A coluna *Backlog* liga cada história aos IDs do backlog no Jira.
 
@@ -96,6 +98,15 @@ como *Sem conexão* para os outros e volta ao normal quando a tela reabre.
 Antes de aceitar a conexão, o servidor exige login, que o jogador esteja
 na sala e, em produção, WSS. Se o WebSocket não abrir, a tela volta a
 consultar a versão a cada segundo (`GET /partidas/<id>/versao`).
+
+**HU7 / H13–H16 — acúmulo de compra (regras da casa):** com um +2 ou +4
+na mesa, o próximo jogador pode responder em vez de comprar, e os valores
+somam (+2 seguido de +4 obriga o seguinte a comprar 6). Respostas
+permitidas: +2 sobre +2; +4 sobre +2 de qualquer cor; +2 sobre +4 só na
+cor escolhida; inverter ou pular da mesma cor da carta anterior. O
+inverter devolve o total para quem passou a compra, e o pular passa a
+compra ao jogador seguinte. Quem não responde compra o total e perde a
+vez. A mesa mostra a compra acumulada e o botão *Comprar N cartas*.
 
 **Entidades:** `Jogador` (apelido e avatar), `Partida` (agregado com
 `Participante` e `Lance`) e
@@ -163,7 +174,7 @@ infra (SQLite)┘         ▲
 | Princípio | Onde |
 | --------- | ---- |
 | **S** — Responsabilidade única | Um caso de uso por classe (`JogarCarta`, `ComprarCarta`…). Presenters só formatam. O serializador só converte JSON. Os repositórios só persistem. |
-| **O** — Aberto/fechado | `Regras` (`domain/regras.py`) é uma estratégia: as regras do Duno entram como nova subclasse, sem mexer em `Partida`. O mesmo vale para `EstrategiaRobo`. `RepositorioPartidasQueNotifica` acrescenta o aviso de tempo real envolvendo o repositório (decorador), sem alterar nenhum caso de uso. |
+| **O** — Aberto/fechado | `Regras` (`domain/regras.py`) é uma estratégia: as regras da casa entraram como a subclasse `RegrasDaCasa` (acúmulo de +2 e +4), escolhida no container para as salas novas; `RegrasClassicas` continua igual. `Partida` só ganhou o estado do acúmulo (`compra_acumulada`), e quem decide quais cartas respondem é a estratégia. O mesmo vale para `EstrategiaRobo`. `RepositorioPartidasQueNotifica` acrescenta o aviso de tempo real envolvendo o repositório (decorador), sem alterar nenhum caso de uso. |
 | **L** — Substituição de Liskov | `RepositorioPartidasSQLite` e `RepositorioPartidasEmMemoria` são intercambiáveis: os mesmos casos de uso rodam com qualquer um, em produção e nos testes. |
 | **I** — Segregação de interfaces | Portas pequenas e separadas: `RepositorioJogadores`, `RepositorioPartidas`, `GeradorCodigo`, `Embaralhador`, `Relogio`, `Sorteador`, `NotificadorSala`. Um caso de uso recebe só as portas que usa. Sortear quem começa (`Sorteador`) ficou separado de embaralhar cartas (`Embaralhador`), porque são necessidades diferentes. A porta de jogadores só tem a busca que algum caso de uso usa: `buscar_robo_por_apelido` existe porque `AdicionarRobo` precisa dela; não há busca de pessoas por apelido, que não é único. |
 | **D** — Inversão de dependência | Casos de uso e entidades dependem de abstrações (`use_cases/portas.py`, `Embaralhador`). As implementações concretas só são escolhidas em `app/container.py`. Exemplo: os casos de uso pedem o horário à porta `Relogio`; em produção ela é `RelogioDoSistema` (`infra/servicos.py`) e nos testes é `RelogioFixo`, que só anda quando o teste manda, o que permite testar a expiração de 30 minutos sem esperar. |
@@ -181,7 +192,7 @@ infra (SQLite)┘         ▲
   se a mudança chega aos outros da sala em até 500 ms, se a sala B não
   recebe eventos da sala A e se WS sem criptografia é recusado.
 
-202 testes, com 99% de cobertura em `domain/` e `use_cases/`. O estilo é
+234 testes, com 99% de cobertura em `domain/` e `use_cases/`. O estilo é
 verificado com `flake8` (PEP-8, até 79 colunas).
 
 **Integração contínua (EN03):** a cada push e pull request para a `main`,

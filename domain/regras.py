@@ -10,10 +10,13 @@ from domain.carta import Carta, Cor, TipoCarta
 
 
 class Regras(ABC):
+    nome = "base"
     min_jogadores = 2
     max_jogadores = 10
     cartas_iniciais = 7
     quantidade_baralhos = 2
+    # Regras da casa: +2 e +4 podem ser respondidos e a compra acumula.
+    acumula_compra = False
     penalidade_sem_duno = 2
 
     @abstractmethod
@@ -24,9 +27,18 @@ class Regras(ABC):
     def pontos(self, carta: Carta) -> int:
         """Pontos que a carta vale na mão de quem perdeu."""
 
+    def pode_responder_compra(
+        self, carta: Carta, topo: Carta, cor_atual: Cor
+    ) -> bool:
+        """Com uma compra acumulada pendente, diz se ``carta`` responde a
+        ela. Sem acúmulo de compra, nenhuma carta responde."""
+        return False
+
 
 class RegrasClassicas(Regras):
     """Mecânica-base: mesma cor, mesmo número/ação ou curinga."""
+
+    nome = "classicas"
 
     def pode_jogar(self, carta: Carta, topo: Carta, cor_atual: Cor) -> bool:
         if carta.eh_curinga:
@@ -45,3 +57,41 @@ class RegrasClassicas(Regras):
         if carta.tipo is TipoCarta.NUMERO:
             return carta.numero
         return 20
+
+
+class RegrasDaCasa(RegrasClassicas):
+    """Regras 2, 3 e 4 da casa (F04): acúmulo de compra.
+
+    Decisões do grupo (planejamento.md, Etapa 0 e Etapa 8):
+    - +2 sobre +2 e +4 sobre +2 de qualquer cor; os valores somam (H13, H14).
+    - +2 sobre +4 só na cor escolhida (H15).
+    - Inverter ou pular da mesma cor da carta anterior respondem à compra
+      (H16); contra um +4, só +2 na cor escolhida ou outro +4.
+    """
+
+    nome = "casa"
+    acumula_compra = True
+
+    def pode_responder_compra(
+        self, carta: Carta, topo: Carta, cor_atual: Cor
+    ) -> bool:
+        if carta.tipo is TipoCarta.CURINGA_MAIS_QUATRO:
+            return True
+        if carta.tipo is TipoCarta.MAIS_DOIS:
+            return topo.tipo is TipoCarta.MAIS_DOIS or carta.cor == cor_atual
+        if carta.tipo in (TipoCarta.INVERTER, TipoCarta.PULAR):
+            return (
+                topo.tipo is not TipoCarta.CURINGA_MAIS_QUATRO
+                and carta.cor == cor_atual
+            )
+        return False
+
+
+REGRAS_POR_NOME = {
+    regras.nome: regras for regras in (RegrasClassicas, RegrasDaCasa)
+}
+
+
+def regras_por_nome(nome: str) -> Regras:
+    """Recria as regras de uma partida salva (padrão: clássicas)."""
+    return REGRAS_POR_NOME.get(nome, RegrasClassicas)()

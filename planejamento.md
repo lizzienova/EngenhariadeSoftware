@@ -625,7 +625,24 @@ GitHub e adicione o badge do workflow no README.
 
 ---
 
-### Etapa 8 — F04 Acúmulo de compra (H13–H16)
+### Etapa 8 — F04 Acúmulo de compra (H13–H16) ✅ concluída
+
+**Decisões tomadas antes de implementar (21/11/2026):**
+
+| Pergunta | Decisão |
+| -------- | ------- |
+| O +4 também soma? | Sim: +2 seguido de +4 obriga o seguinte a comprar 6. |
+| O inverter devolve o total? | Sim, o total acumulado volta para quem passou a compra. |
+| Quem recebe de volta pode responder? | Sim, com +2, +4 ou inverter; o inverter só vale na mesma cor da carta anterior. |
+| Pular contra o +2? | Passa a compra ao jogador seguinte (com 2 jogadores, volta para quem jogou o +2). |
+
+**Como ficou:** `RegrasDaCasa` (subclasse de `RegrasClassicas`) decide
+quais cartas respondem à compra; `Partida` guarda `compra_acumulada` e
+quem passou a compra. As regras de cada sala são gravadas com a partida,
+e as salas novas usam `RegrasDaCasa` (escolha no container). Contra um
++4, inverter e pular não valem (o backlog só os prevê contra o +2); +4
+sobre +4 vale, porque o +4 é curinga. Como comprar encerra a vez, a
+condição "não ter comprado antes de jogar o +2" é garantida.
 
 **Depende de:** respostas da Etapa 0 (perguntas 2 e 3).
 

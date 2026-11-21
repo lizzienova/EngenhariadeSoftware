@@ -42,6 +42,8 @@ class MesaVM:
     mensagem: str
     lances: List[Lance]
     versao: int
+    compra_acumulada: int
+    texto_comprar: str
 
 
 def apresentar_mesa(partida: Partida, jogador_id: int) -> MesaVM:
@@ -71,6 +73,12 @@ def apresentar_mesa(partida: Partida, jogador_id: int) -> MesaVM:
         mensagem=_mensagem(partida, minha_vez, bool(jogaveis), da_vez),
         lances=list(reversed(partida.lances))[:LANCES_VISIVEIS],
         versao=partida.versao,
+        compra_acumulada=partida.compra_acumulada,
+        texto_comprar=(
+            f"Comprar {partida.compra_acumulada} cartas"
+            if partida.compra_acumulada
+            else "Comprar carta"
+        ),
     )
 
 
@@ -106,6 +114,22 @@ def _oponente(partida: Partida, participante: Participante) -> OponenteVM:
 
 
 def _mensagem(partida, minha_vez, tem_jogada, da_vez) -> str:
+    acumulada = partida.compra_acumulada
+    if acumulada and not minha_vez:
+        return (
+            f"Compra acumulada: +{acumulada}. Aguardando {da_vez.apelido} "
+            "responder ou comprar…"
+        )
+    if acumulada and not tem_jogada:
+        return (
+            f"Compra acumulada: +{acumulada}. Você não tem resposta: "
+            f"compre {acumulada} cartas."
+        )
+    if acumulada:
+        return (
+            f"Compra acumulada: +{acumulada}. Responda com +2, +4, "
+            f"inverter ou pular permitidos, ou compre {acumulada} cartas."
+        )
     if not minha_vez:
         return f"Aguardando {da_vez.apelido} jogar…"
     if not tem_jogada:

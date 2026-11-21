@@ -60,7 +60,7 @@
           <dt>Cartas iniciais</dt><dd>{{ tela.cartas_iniciais }}</dd>
           <dt>Esqueceu de avisar "Duno!"</dt><dd>+{{ tela.penalidade_sem_duno }} cartas</dd>
           <dt>Ao comprar do monte</dt><dd>Passa a vez</dd>
-          <dt>Regra especial do Duno</dt><dd>[A DEFINIR]</dd>
+          <dt>Acúmulo de +2 e +4</dt><dd>{{ "Sim" if tela.acumula_compra else "Não" }}</dd>
           <dt>Sala sem começar expira em</dt><dd>{{ tela.minutos_para_expirar }} min</dd>
         </dl>
       </div>

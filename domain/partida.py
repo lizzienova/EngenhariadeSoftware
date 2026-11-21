@@ -81,6 +81,10 @@ class Partida:
     # EN01: aumenta a cada mudança de estado; as telas comparam a versão
     # que mostram com a do servidor para saber se precisam atualizar.
     versao: int = 0
+    # F04: cartas que o jogador da vez terá de comprar se não responder,
+    # e o índice de quem passou a compra para ele (alvo do inverter).
+    compra_acumulada: int = 0
+    quem_passou_compra: Optional[int] = None
     criada_em: Optional[datetime] = None
     iniciada_em: Optional[datetime] = None
     finalizada_em: Optional[datetime] = None
@@ -141,6 +145,10 @@ class Partida:
         )
 
     def pode_jogar(self, carta: Carta) -> bool:
+        if self.compra_acumulada:
+            return self.regras.pode_responder_compra(
+                carta, self.topo, self.cor_atual
+            )
         return self.regras.pode_jogar(carta, self.topo, self.cor_atual)
 
     def cartas_jogaveis(self, jogador_id: int) -> Set[int]:
@@ -291,6 +299,12 @@ class Partida:
         participante = self._exigir_vez(jogador_id)
         carta = participante.carta(carta_id)
         if not self.pode_jogar(carta):
+            if self.compra_acumulada:
+                raise JogadaInvalida(
+                    f"{carta.nome} não responde à compra acumulada de "
+                    f"{self.compra_acumulada}. Responda com outra carta "
+                    "permitida ou compre."
+                )
             raise JogadaInvalida(
                 f"{carta.nome} não combina com {self.topo.nome} "
                 f"(cor atual: {self.cor_atual.nome})."
@@ -316,8 +330,20 @@ class Partida:
     def comprar_carta(
         self, jogador_id: int, embaralhador: Embaralhador
     ) -> Optional[Carta]:
-        """Compra uma carta e passa a vez (regra provisória)."""
+        """Compra uma carta e passa a vez (regra provisória).
+
+        Com compra acumulada (F04), compra o total e perde a vez."""
         participante = self._exigir_vez(jogador_id)
+        if self.compra_acumulada:
+            total = self.compra_acumulada
+            compradas = self._comprar_para(participante, total, embaralhador)
+            self.compra_acumulada = 0
+            self.quem_passou_compra = None
+            self._registrar(
+                f"{participante.apelido} comprou {total} e perdeu a vez"
+            )
+            self._avancar(1)
+            return compradas[-1] if compradas else None
         compradas = self._comprar_para(participante, 1, embaralhador)
         self._registrar(f"{participante.apelido} comprou 1 carta")
         self._avancar(1)
@@ -374,6 +400,8 @@ class Partida:
         )
 
     def _aplicar_efeito(self, carta: Carta, embaralhador: Embaralhador):
+        if self.regras.acumula_compra and self._responde_ou_acumula(carta):
+            return
         if carta.tipo is TipoCarta.INVERTER:
             self.sentido *= -1
             self._registrar("O sentido do jogo foi invertido")
@@ -390,6 +418,35 @@ class Partida:
             self._fazer_proximo_comprar(4, embaralhador)
         else:
             self._avancar(1)
+
+    def _responde_ou_acumula(self, carta: Carta) -> bool:
+        """F04: efeitos com acúmulo de compra; diz se tratou a carta."""
+        valores = {TipoCarta.MAIS_DOIS: 2, TipoCarta.CURINGA_MAIS_QUATRO: 4}
+        if carta.tipo in valores:
+            self.compra_acumulada += valores[carta.tipo]
+            self._passar_compra(self._indice_apos(1))
+            return True
+        if not self.compra_acumulada:
+            return False
+        if carta.tipo is TipoCarta.INVERTER:
+            # Decisão 3: a compra volta para quem a passou, com o total.
+            self.sentido *= -1
+            destino = self.quem_passou_compra
+            self._registrar("O sentido do jogo foi invertido")
+            self._passar_compra(destino)
+            return True
+        # Pular: quem pulou escapa e a compra vai para o seguinte.
+        self._passar_compra(self._indice_apos(1))
+        return True
+
+    def _passar_compra(self, destino: int) -> None:
+        self.quem_passou_compra = self.vez
+        self.vez = destino
+        self.turno += 1
+        self._registrar(
+            f"{self.participante_da_vez.apelido} tem de responder ou "
+            f"comprar {self.compra_acumulada}"
+        )
 
     def _fazer_proximo_comprar(self, quantidade, embaralhador) -> None:
         alvo = self.proximo_participante

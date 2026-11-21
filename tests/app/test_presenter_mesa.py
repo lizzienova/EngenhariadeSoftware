@@ -3,8 +3,9 @@
 from dataclasses import fields
 
 from app.presenters.mesa import OponenteVM, apresentar_mesa
-from domain.carta import Cor
-from tests.fabricas import num, partida_em_andamento
+from domain.carta import Cor, TipoCarta
+from domain.regras import RegrasDaCasa
+from tests.fabricas import acao, num, partida_em_andamento
 
 
 def test_mesa_mostra_minha_mao_e_so_a_quantidade_dos_adversarios():
@@ -30,3 +31,23 @@ def test_modelo_do_adversario_nao_tem_campo_de_cartas_da_mao():
     tipos = {campo.name: campo.type for campo in fields(OponenteVM)}
     assert tipos["cartas"] in (int, "int")
     assert not any("mao" in nome for nome in tipos)
+
+
+def test_mesa_mostra_a_compra_acumulada_e_o_botao_com_o_total():
+    resposta = acao(TipoCarta.MAIS_DOIS, Cor.VERDE)
+    partida = partida_em_andamento(
+        [[num(Cor.AZUL, 1)], [resposta, num(Cor.VERDE, 7)]],
+        acao(TipoCarta.MAIS_DOIS, Cor.AZUL),
+        vez=1,
+    )
+    partida.regras = RegrasDaCasa()
+    partida.compra_acumulada = 4
+    partida.quem_passou_compra = 0
+
+    minha = apresentar_mesa(partida, jogador_id=2)
+    assert minha.texto_comprar == "Comprar 4 cartas"
+    assert "Compra acumulada: +4" in minha.mensagem
+    assert [c.id for c in minha.mao if c.jogavel] == [resposta.id]
+
+    do_outro = apresentar_mesa(partida, jogador_id=1)
+    assert "Aguardando jogador2 responder ou comprar" in do_outro.mensagem

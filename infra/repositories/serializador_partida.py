@@ -6,6 +6,7 @@ from typing import Optional
 
 from domain.carta import Carta, Cor, TipoCarta
 from domain.partida import Lance, Participante, Partida, StatusPartida
+from domain.regras import regras_por_nome
 
 
 def _carta_para_dict(carta: Carta) -> dict:
@@ -64,6 +65,9 @@ def partida_para_json(partida: Partida) -> str:
         "vencedor_id": partida.vencedor_id,
         "lances": [[lance.turno, lance.texto] for lance in partida.lances],
         "versao": partida.versao,
+        "regras": partida.regras.nome,
+        "compra_acumulada": partida.compra_acumulada,
+        "quem_passou_compra": partida.quem_passou_compra,
         "criada_em": _texto(partida.criada_em),
         "iniciada_em": _texto(partida.iniciada_em),
         "finalizada_em": _texto(partida.finalizada_em),
@@ -105,6 +109,10 @@ def partida_de_json(partida_id: int, texto: str) -> Partida:
         lances=[Lance(turno, texto) for turno, texto in dados["lances"]],
         # Partidas salvas antes do EN01 não têm versão.
         versao=dados.get("versao", 0),
+        # Partidas salvas antes da F04 usam as regras clássicas.
+        regras=regras_por_nome(dados.get("regras", "classicas")),
+        compra_acumulada=dados.get("compra_acumulada", 0),
+        quem_passou_compra=dados.get("quem_passou_compra"),
         criada_em=_data(dados["criada_em"]),
         iniciada_em=_data(dados["iniciada_em"]),
         finalizada_em=_data(dados["finalizada_em"]),

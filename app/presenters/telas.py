@@ -99,6 +99,7 @@ class SalaVM:
     penalidade_sem_duno: int
     minutos_para_expirar: int
     versao: int
+    acumula_compra: bool
 
 
 def apresentar_sala(partida: Partida, jogador_id: int) -> SalaVM:
@@ -134,6 +135,7 @@ def apresentar_sala(partida: Partida, jogador_id: int) -> SalaVM:
         penalidade_sem_duno=regras.penalidade_sem_duno,
         minutos_para_expirar=int(TEMPO_PARA_EXPIRAR.total_seconds() // 60),
         versao=partida.versao,
+        acumula_compra=regras.acumula_compra,
     )
 
 

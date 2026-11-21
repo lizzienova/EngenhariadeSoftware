@@ -2,11 +2,12 @@
 
 import pytest
 
-from domain.carta import Cor
+from domain.carta import Cor, TipoCarta
 from domain.excecoes import ForaDaVez, JogadaInvalida
 from domain.partida import StatusPartida
+from domain.regras import RegrasDaCasa
 from domain.robo import EstrategiaRoboSimples
-from tests.fabricas import curinga, num, partida_em_andamento
+from tests.fabricas import acao, curinga, num, partida_em_andamento
 from tests.fakes import RelogioFixo
 from use_cases.avisar_duno import AvisarDuno
 from use_cases.comprar_carta import ComprarCarta
@@ -205,3 +206,52 @@ class TestJogadasDosRobos:
         salvamentos = partidas.salvamentos
         self._executar(partidas, embaralhador, partida.id)
         assert partidas.salvamentos == salvamentos
+
+
+class TestRoboComAcumulo:
+    """F04: o robô responde à compra acumulada quando pode."""
+
+    def _mesa_da_casa(self, maos, vez):
+        topo = acao(TipoCarta.MAIS_DOIS, Cor.AZUL)
+        partida = partida_em_andamento(maos, topo, vez=vez, robos=(2,))
+        partida.regras = RegrasDaCasa()
+        partida.compra_acumulada = 2
+        partida.quem_passou_compra = 0
+        return partida
+
+    def test_robo_responde_com_mais_dois(self, partidas, embaralhador):
+        resposta = acao(TipoCarta.MAIS_DOIS, Cor.VERDE)
+        partida = partidas.salvar(
+            self._mesa_da_casa(
+                [
+                    [num(Cor.AMARELO, 1), num(Cor.AMARELO, 2)],
+                    [resposta, num(Cor.VERDE, 1), num(Cor.VERDE, 2)],
+                ],
+                vez=1,
+            )
+        )
+        ExecutarJogadasDosRobos(
+            partidas, embaralhador, EstrategiaRoboSimples(), RelogioFixo()
+        ).executar(partida.id)
+        salva = partidas.buscar_por_id(partida.id)
+        assert salva.topo == resposta
+        assert salva.compra_acumulada == 4
+        assert salva.vez == 0
+
+    def test_robo_sem_resposta_compra_o_total(self, partidas, embaralhador):
+        partida = partidas.salvar(
+            self._mesa_da_casa(
+                [
+                    [num(Cor.AMARELO, 1), num(Cor.AMARELO, 2)],
+                    [num(Cor.AZUL, 1), num(Cor.VERDE, 1), num(Cor.VERDE, 2)],
+                ],
+                vez=1,
+            )
+        )
+        ExecutarJogadasDosRobos(
+            partidas, embaralhador, EstrategiaRoboSimples(), RelogioFixo()
+        ).executar(partida.id)
+        salva = partidas.buscar_por_id(partida.id)
+        assert len(salva.participantes[1].mao) == 3 + 2
+        assert salva.compra_acumulada == 0
+        assert salva.vez == 0

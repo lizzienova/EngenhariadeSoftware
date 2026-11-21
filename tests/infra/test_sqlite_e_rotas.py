@@ -13,6 +13,7 @@ import pytest
 from app import create_app
 from domain.jogador import Jogador
 from domain.partida import Partida
+from domain.regras import RegrasDaCasa
 from infra.db.database import BancoDeDados
 from infra.repositories.repositorio_jogadores_sqlite import (
     RepositorioJogadoresSQLite,
@@ -44,6 +45,24 @@ class TestRepositoriosSQLite:
         repo = RepositorioJogadoresSQLite(banco)
         salvo = repo.salvar(Jogador("bia_cartas", avatar=3))
         assert repo.buscar_por_id(salvo.id) == salvo
+
+    def test_regras_e_compra_acumulada_sobrevivem_ao_banco(self, banco):
+        jogadores = RepositorioJogadoresSQLite(banco)
+        repo = RepositorioPartidasSQLite(banco)
+        ana = jogadores.salvar(Jogador("ana"))
+        partida = Partida(
+            codigo="CASA22",
+            nome="Sala",
+            anfitriao_id=ana.id,
+            criada_em=datetime(2026, 11, 21, 10, 0),
+            regras=RegrasDaCasa(),
+        )
+        partida.compra_acumulada = 6
+        partida.quem_passou_compra = 1
+        lida = repo.buscar_por_id(repo.salvar(partida).id)
+        assert isinstance(lida.regras, RegrasDaCasa)
+        assert lida.compra_acumulada == 6
+        assert lida.quem_passou_compra == 1
 
     def test_apelido_repetido_vira_outro_jogador(self, banco):
         repo = RepositorioJogadoresSQLite(banco)
@@ -277,6 +296,14 @@ class TestRotas:
         assert depois.descarte == antes.descarte
         assert depois.participantes[0].mao == antes.participantes[0].mao
         assert depois.participantes[1].mao == antes.participantes[1].mao
+
+    def test_sala_nova_usa_as_regras_da_casa(self, cliente):
+        cliente.post("/perfil", data={"apelido": "bia_cartas"})
+        html = cliente.post(
+            "/partidas", data={"nome": "Sala"}, follow_redirects=True
+        ).get_data(as_text=True)
+        assert "Acúmulo de +2 e +4" in html
+        assert "[A DEFINIR]" not in html
 
     def test_sala_expirada_volta_ao_lobby_com_aviso(self, cliente, relogio):
         cliente.post("/perfil", data={"apelido": "bia_cartas"})
