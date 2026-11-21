@@ -2,7 +2,7 @@ import pytest
 
 from domain.carta import Cor, TipoCarta
 from domain.excecoes import ErroDominio
-from domain.jogador import Jogador
+from domain.jogador import TOTAL_AVATARES, Jogador
 from domain.regras import RegrasClassicas
 from domain.robo import EstrategiaRoboSimples
 from tests.fabricas import acao, curinga, num, partida_em_andamento
@@ -45,10 +45,34 @@ class TestRegrasClassicas:
 
 
 class TestJogador:
-    @pytest.mark.parametrize("apelido", ["ab", "nome com espaço", "x" * 21])
-    def test_apelido_invalido(self, apelido):
-        with pytest.raises(ErroDominio):
+    @pytest.mark.parametrize("apelido", ["ab", "x" * 16])
+    def test_apelido_fora_do_tamanho(self, apelido):
+        with pytest.raises(ErroDominio, match="de 3 a 15 caracteres"):
             Jogador(apelido)
+
+    @pytest.mark.parametrize("apelido", ["nome com espaço", "bia!", "joão"])
+    def test_apelido_com_caractere_invalido_informa_os_permitidos(
+        self, apelido
+    ):
+        with pytest.raises(ErroDominio, match="letras sem acento, números"):
+            Jogador(apelido)
+
+    @pytest.mark.parametrize("apelido", ["abc", "x" * 15, "Bia_2026"])
+    def test_apelido_valido_nos_limites(self, apelido):
+        assert Jogador(apelido).apelido == apelido
+
+    def test_avatar_padrao_e_o_primeiro(self):
+        assert Jogador("bia").avatar == 0
+
+    @pytest.mark.parametrize("avatar", [-1, TOTAL_AVATARES])
+    def test_avatar_fora_das_12_opcoes(self, avatar):
+        with pytest.raises(ErroDominio, match="12 avatares"):
+            Jogador("bia", avatar=avatar)
+
+    def test_prefixo_de_robo_e_reservado_para_pessoas(self):
+        with pytest.raises(ErroDominio, match="robôs"):
+            Jogador("Robo_1")
+        assert Jogador("robo_1", robo=True).robo
 
     def test_apelido_e_aparado_e_gera_iniciais(self):
         jogador = Jogador("  bia_cartas ")

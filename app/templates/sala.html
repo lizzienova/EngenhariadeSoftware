@@ -28,7 +28,7 @@
     <ul class="lista-simples">
       {% for j in tela.jogadores %}
       <li class="jogador-linha">
-        {{ avatar(j.iniciais, j.cor_avatar, grande=true) }}
+        {{ avatar(j.avatar, grande=true) }}
         <div class="jogador-linha__nome">
           <span>{{ j.apelido }}{% if j.voce %} (você){% endif %}</span>
           <span>{% if j.anfitriao %}Anfitrião{% elif j.robo %}Jogador robô{% else %}Na sala{% endif %}</span>

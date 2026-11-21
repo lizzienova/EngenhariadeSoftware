@@ -47,6 +47,7 @@ def partida_para_json(partida: Partida) -> str:
                 "jogador_id": p.jogador_id,
                 "apelido": p.apelido,
                 "robo": p.robo,
+                "avatar": p.avatar,
                 "avisou_duno": p.avisou_duno,
                 "mao": [_carta_para_dict(c) for c in p.mao],
             }
@@ -82,6 +83,8 @@ def partida_de_json(partida_id: int, texto: str) -> Partida:
                 jogador_id=p["jogador_id"],
                 apelido=p["apelido"],
                 robo=p["robo"],
+                # Partidas salvas antes da H01 não têm avatar.
+                avatar=p.get("avatar", 0),
                 avisou_duno=p["avisou_duno"],
                 mao=[_carta_de_dict(c) for c in p["mao"]],
             )

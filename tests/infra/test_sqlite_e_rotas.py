@@ -4,6 +4,8 @@ Os casos de uso são testados isolados (tests/use_cases); aqui só
 verificamos que a infraestrutura conversa bem com eles.
 """
 
+import sqlite3
+
 import pytest
 
 from app import create_app
@@ -29,9 +31,44 @@ def banco(tmp_path):
 class TestRepositoriosSQLite:
     def test_jogador_ida_e_volta(self, banco):
         repo = RepositorioJogadoresSQLite(banco)
-        salvo = repo.salvar(Jogador("bia_cartas"))
-        assert repo.buscar_por_apelido("BIA_CARTAS") == salvo
+        salvo = repo.salvar(Jogador("bia_cartas", avatar=3))
         assert repo.buscar_por_id(salvo.id) == salvo
+
+    def test_apelido_repetido_vira_outro_jogador(self, banco):
+        repo = RepositorioJogadoresSQLite(banco)
+        primeira = repo.salvar(Jogador("bia"))
+        segunda = repo.salvar(Jogador("BIA"))
+        assert primeira.id != segunda.id
+
+    def test_busca_de_robo_ignora_pessoas(self, banco):
+        repo = RepositorioJogadoresSQLite(banco)
+        assert repo.buscar_robo_por_apelido("robo_1") is None
+        robo = repo.salvar(Jogador("robo_1", robo=True))
+        assert repo.buscar_robo_por_apelido("ROBO_1") == robo
+
+    def test_migra_banco_anterior_a_h01(self, tmp_path):
+        caminho = str(tmp_path / "antigo.db")
+        with sqlite3.connect(caminho) as conexao:
+            conexao.executescript(
+                """
+                CREATE TABLE jogadores (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    apelido TEXT NOT NULL UNIQUE COLLATE NOCASE,
+                    robo INTEGER NOT NULL DEFAULT 0
+                );
+                INSERT INTO jogadores (id, apelido) VALUES
+                    (7, 'bia'), (8, 'apelido_de_vinte_chr');
+                """
+            )
+        conexao.close()
+        banco = BancoDeDados(caminho)
+        banco.criar_tabelas()
+        banco.criar_tabelas()  # idempotente
+
+        repo = RepositorioJogadoresSQLite(banco)
+        assert repo.buscar_por_id(7) == Jogador("bia", id=7)
+        assert repo.buscar_por_id(8).apelido == "apelido_de_vint"
+        assert repo.salvar(Jogador("bia")).id != 7
 
     def test_partida_em_andamento_ida_e_volta(self, banco):
         jogadores = RepositorioJogadoresSQLite(banco)
@@ -63,7 +100,9 @@ class TestRotas:
         return app.test_client()
 
     def test_fluxo_completo_ate_a_mesa(self, cliente):
-        resposta = cliente.post("/entrar", data={"apelido": "bia_cartas"})
+        resposta = cliente.post(
+            "/perfil", data={"apelido": "bia_cartas", "avatar": "4"}
+        )
         assert resposta.status_code == 302
 
         resposta = cliente.post(
@@ -84,9 +123,23 @@ class TestRotas:
 
     def test_erro_de_negocio_vira_aviso(self, cliente):
         resposta = cliente.post(
-            "/entrar", data={"apelido": "a"}, follow_redirects=True
+            "/perfil", data={"apelido": "a"}, follow_redirects=True
         )
-        assert "3 a 20 caracteres" in resposta.get_data(as_text=True)
+        assert "de 3 a 15 caracteres" in resposta.get_data(as_text=True)
+
+    def test_primeira_abertura_mostra_a_criacao_de_perfil(self, cliente):
+        html = cliente.get("/").get_data(as_text=True)
+        assert "Criar perfil" in html
+        assert html.count('name="avatar"') == 12
+        assert 'value="0" checked' in html
+
+    def test_perfil_salvo_no_dispositivo_abre_a_tela_inicial(self, cliente):
+        resposta = cliente.post("/perfil", data={"apelido": "bia_cartas"})
+        cookie = resposta.headers["Set-Cookie"]
+        assert "Expires=" in cookie and "HttpOnly" in cookie
+        resposta = cliente.get("/")
+        assert resposta.status_code == 302
+        assert resposta.headers["Location"].endswith("/partidas")
 
     def test_pagina_protegida_exige_login(self, cliente):
         resposta = cliente.get("/partidas")

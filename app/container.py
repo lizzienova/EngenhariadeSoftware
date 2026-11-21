@@ -23,7 +23,7 @@ from use_cases.comprar_carta import ComprarCarta
 from use_cases.consultar_historico import ConsultarHistorico
 from use_cases.consultar_partidas import ConsultarLobby, ObterPartida
 from use_cases.criar_partida import CriarPartida
-from use_cases.entrar_jogador import EntrarJogador
+from use_cases.criar_perfil import CriarPerfil
 from use_cases.entrar_na_partida import EntrarNaPartida, SairDaPartida
 from use_cases.executar_jogadas_dos_robos import ExecutarJogadasDosRobos
 from use_cases.iniciar_partida import IniciarPartida
@@ -33,7 +33,7 @@ from use_cases.portas import GeradorCodigo
 
 @dataclass(frozen=True)
 class CasosDeUso:
-    entrar_jogador: EntrarJogador
+    criar_perfil: CriarPerfil
     criar_partida: CriarPartida
     entrar_na_partida: EntrarNaPartida
     sair_da_partida: SairDaPartida
@@ -61,7 +61,7 @@ def montar_casos_de_uso(
     gerador_codigo = gerador_codigo or GeradorCodigoAleatorio()
 
     return CasosDeUso(
-        entrar_jogador=EntrarJogador(jogadores),
+        criar_perfil=CriarPerfil(jogadores),
         criar_partida=CriarPartida(partidas, jogadores, gerador_codigo),
         entrar_na_partida=EntrarNaPartida(partidas, jogadores),
         sair_da_partida=SairDaPartida(partidas),

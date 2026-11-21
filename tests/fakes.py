@@ -21,9 +21,9 @@ class RepositorioJogadoresEmMemoria(RepositorioJogadores):
     def buscar_por_id(self, jogador_id):
         return copy.deepcopy(self._dados.get(jogador_id))
 
-    def buscar_por_apelido(self, apelido):
+    def buscar_robo_por_apelido(self, apelido):
         for jogador in self._dados.values():
-            if jogador.apelido.lower() == apelido.lower():
+            if jogador.robo and jogador.apelido.lower() == apelido.lower():
                 return copy.deepcopy(jogador)
         return None
 

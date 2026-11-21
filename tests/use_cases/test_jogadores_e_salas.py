@@ -8,7 +8,7 @@ from domain.partida import StatusPartida
 from tests.fakes import GeradorCodigoFixo
 from use_cases.adicionar_robo import AdicionarRobo
 from use_cases.criar_partida import CriarPartida
-from use_cases.entrar_jogador import EntrarJogador
+from use_cases.criar_perfil import CriarPerfil
 from use_cases.entrar_na_partida import EntrarNaPartida, SairDaPartida
 from use_cases.excecoes import NaoEncontrado
 from use_cases.iniciar_partida import IniciarPartida
@@ -29,25 +29,43 @@ def criar(partidas, jogadores, gerador_codigo):
     return CriarPartida(partidas, jogadores, gerador_codigo)
 
 
-class TestEntrarJogador:
-    def test_cria_jogador_novo(self, jogadores):
-        jogador = EntrarJogador(jogadores).executar("bia_cartas")
-        assert jogador.id is not None
-        assert jogadores.buscar_por_apelido("bia_cartas") == jogador
+class TestCriarPerfil:
+    def test_cria_perfil_com_apelido_e_avatar(self, jogadores):
+        jogador = CriarPerfil(jogadores).executar("bia_cartas", avatar=5)
+        salvo = jogadores.buscar_por_id(jogador.id)
+        assert salvo.apelido == "bia_cartas"
+        assert salvo.avatar == 5
 
-    def test_reaproveita_jogador_existente(self, jogadores, ana):
-        jogador = EntrarJogador(jogadores).executar("ANA")
-        assert jogador.id == ana.id
+    def test_sem_avatar_usa_o_primeiro(self, jogadores):
+        assert CriarPerfil(jogadores).executar("bia").avatar == 0
 
-    def test_apelido_invalido_nao_e_salvo(self, jogadores):
+    def test_apelido_repetido_cria_outro_perfil(self, jogadores, ana):
+        jogador = CriarPerfil(jogadores).executar("ana")
+        assert jogador.id != ana.id
+
+    @pytest.mark.parametrize(
+        "apelido, mensagem",
+        [
+            ("ab", "de 3 a 15 caracteres"),
+            ("x" * 16, "de 3 a 15 caracteres"),
+            ("a b", "letras sem acento"),
+        ],
+    )
+    def test_apelido_invalido_nao_cria_perfil(
+        self, jogadores, apelido, mensagem
+    ):
+        with pytest.raises(ErroDominio, match=mensagem):
+            CriarPerfil(jogadores).executar(apelido)
+        assert jogadores.buscar_por_id(1) is None
+
+    def test_avatar_invalido_nao_cria_perfil(self, jogadores):
         with pytest.raises(ErroDominio):
-            EntrarJogador(jogadores).executar("a b")
-        assert jogadores.buscar_por_apelido("a b") is None
+            CriarPerfil(jogadores).executar("bia", avatar=12)
+        assert jogadores.buscar_por_id(1) is None
 
     def test_apelido_de_robo_e_reservado(self, jogadores):
-        jogadores.salvar(Jogador("robo_1", robo=True))
         with pytest.raises(ErroDominio, match="robôs"):
-            EntrarJogador(jogadores).executar("robo_1")
+            CriarPerfil(jogadores).executar("robo_1")
 
 
 class TestCriarPartida:
@@ -116,6 +134,15 @@ class TestAdicionarRobo:
             p.apelido for p in partidas.buscar_por_id(partida.id).participantes
         ]
         assert apelidos == ["ana", "robo_1", "robo_2"]
+
+    def test_participante_leva_o_avatar_do_jogador(
+        self, criar, partidas, jogadores
+    ):
+        dono = CriarPerfil(jogadores).executar("dono", avatar=7)
+        partida = criar.executar(dono.id, "Sala")
+        AdicionarRobo(partidas, jogadores).executar(dono.id, partida.id)
+        salva = partidas.buscar_por_id(partida.id)
+        assert [p.avatar for p in salva.participantes] == [7, 0]
 
     def test_so_o_anfitriao_adiciona(
         self, criar, partidas, jogadores, ana, bia

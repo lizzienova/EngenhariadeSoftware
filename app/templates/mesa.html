@@ -20,7 +20,7 @@
       <section class="oponentes" aria-label="Oponentes">
         {% for o in mesa.oponentes %}
         <div class="oponente{% if o.destaque %} oponente--destaque{% endif %}">
-          {{ avatar(o.iniciais, o.cor_avatar) }}
+          {{ avatar(o.avatar) }}
           <div class="oponente__nome">
             <span>{{ o.apelido }}</span>
             <span class="oponente__situacao">{{ o.situacao }}</span>

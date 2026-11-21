@@ -35,7 +35,7 @@
           <tr class="{{ 'linha-vencedor' if linha.vencedor }}">
             <td class="posicao">{{ linha.posicao }}º</td>
             <td><div class="celula-jogador">
-              {{ avatar(linha.iniciais, linha.cor_avatar) }}
+              {{ avatar(linha.avatar) }}
               {{ linha.apelido }}{% if linha.voce %} (você){% endif %}
               {% if linha.vencedor %}<span class="selo selo--destaque">Vencedor</span>{% endif %}
             </div></td>

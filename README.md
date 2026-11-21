@@ -4,9 +4,10 @@ Trabalho 2 de Engenharia de Software: uma aplicação web em **Flask** para
 jogar **Duno**, uma variação de jogo de cartas por turnos, construída com
 **Clean Architecture**, princípios **SOLID** e testes unitários com **pytest**.
 
-> As regras específicas do Duno ainda serão definidas. Por enquanto o jogo
-> usa a mecânica-base (mesma cor, mesmo número/ação ou curinga) e as regras
-> ficam isoladas em `domain/regras.py`, prontas para serem trocadas.
+> O jogo usa a mecânica-base (mesma cor, mesmo número/ação ou curinga),
+> com dois baralhos (216 cartas) e salas de 2 a 10 jogadores. As regras da
+> casa entram aos poucos, isoladas em `domain/regras.py`; as decisões do
+> grupo e o andamento ficam em [`planejamento.md`](planejamento.md).
 
 ![Mesa de jogo](docs/telas/04-mesa-de-jogo.png)
 
@@ -33,16 +34,26 @@ python scripts/gerar_capturas.py   # regenera as imagens de docs/telas
 
 ## Histórias de usuário
 
-| #   | História | Caso de uso | Tela |
-| --- | -------- | ----------- | ---- |
-| HU1 | Como jogador, quero entrar com um apelido para ser identificado nas partidas. | `EntrarJogador` | 1 |
-| HU2 | Como jogador, quero criar uma sala ou entrar por código para jogar com a turma. | `CriarPartida`, `EntrarNaPartida`, `SairDaPartida` | 2, 3 |
-| HU3 | Como anfitrião, quero iniciar a partida para que as cartas sejam embaralhadas e distribuídas. | `IniciarPartida`, `AdicionarRobo` | 3 |
-| HU4 | Como jogador, quero jogar uma carta válida ou comprar do monte na minha vez. | `JogarCarta`, `ComprarCarta`, `ExecutarJogadasDosRobos` | 4, 5 |
-| HU5 | Como jogador, quero avisar "Duno!" quando ficar com uma carta. | `AvisarDuno` | 4 |
-| HU6 | Como jogador, quero ver o resultado e meu histórico de partidas. | `ConsultarHistorico`, `ObterPartida` | 6, 7 |
+| #   | Backlog | História | Caso de uso | Tela |
+| --- | ------- | -------- | ----------- | ---- |
+| HU1 | H01 | Como jogador, quero criar um perfil com apelido e avatar, para que meus amigos me reconheçam na sala. | `CriarPerfil` | 1 |
+| HU2 | H03, H04 | Como jogador, quero criar uma sala ou entrar por código para jogar com a turma. | `CriarPartida`, `EntrarNaPartida`, `SairDaPartida` | 2, 3 |
+| HU3 | H05 | Como anfitrião, quero iniciar a partida para que as cartas sejam embaralhadas e distribuídas. | `IniciarPartida`, `AdicionarRobo` | 3 |
+| HU4 | H07–H10 | Como jogador, quero jogar uma carta válida ou comprar do monte na minha vez. | `JogarCarta`, `ComprarCarta`, `ExecutarJogadasDosRobos` | 4, 5 |
+| HU5 | H11 | Como jogador, quero avisar "Duno!" quando ficar com uma carta. | `AvisarDuno` | 4 |
+| HU6 | H12 | Como jogador, quero ver o resultado e meu histórico de partidas. | `ConsultarHistorico`, `ObterPartida` | 6, 7 |
 
-**Entidades:** `Jogador`, `Partida` (agregado com `Participante` e `Lance`) e
+A coluna *Backlog* liga cada história aos IDs do backlog no Jira.
+
+**HU1 / H01 — perfil de convidado:** apelido de 3 a 15 caracteres (letras
+sem acento, números e `_`), que não precisa ser único, porque o jogador é
+identificado pelo id interno; avatar escolhido entre 12 opções, com a
+primeira já selecionada. O perfil fica salvo no dispositivo (cookie de
+sessão permanente), então quem já tem perfil abre direto na tela de
+partidas. O prefixo `robo_` é reservado para os jogadores robôs.
+
+**Entidades:** `Jogador` (apelido e avatar), `Partida` (agregado com
+`Participante` e `Lance`) e
 `Carta` (com `Cor`, `TipoCarta` e o monte de dois baralhos, 216 cartas).
 
 ## Projeto de telas
@@ -87,7 +98,9 @@ infra (SQLite)┘         ▲
   método dela e salvam o resultado. Não sabem que existe HTTP ou SQL.
 - **Interface adapters** (`app/routes`, `app/presenters`): as rotas traduzem
   o HTTP em chamadas de caso de uso. Os presenters convertem entidades em
-  modelos de tela, então o template não decide nada sobre o jogo.
+  modelos de tela, então o template não decide nada sobre o jogo. Exemplo:
+  o domínio guarda só o índice do avatar (0 a 11); cor, símbolo e nome de
+  cada avatar ficam em `app/presenters/avatares.py`.
 - **Frameworks & drivers** (`infra/`, Flask, SQLite): a partida é guardada
   como JSON numa linha da tabela `partidas`, com colunas extras só para as
   consultas do lobby e do histórico.
@@ -99,7 +112,7 @@ infra (SQLite)┘         ▲
 | **S** — Responsabilidade única | Um caso de uso por classe (`JogarCarta`, `ComprarCarta`…). Presenters só formatam. O serializador só converte JSON. Os repositórios só persistem. |
 | **O** — Aberto/fechado | `Regras` (`domain/regras.py`) é uma estratégia: as regras do Duno entram como nova subclasse, sem mexer em `Partida`. O mesmo vale para `EstrategiaRobo`. |
 | **L** — Substituição de Liskov | `RepositorioPartidasSQLite` e `RepositorioPartidasEmMemoria` são intercambiáveis: os mesmos casos de uso rodam com qualquer um, em produção e nos testes. |
-| **I** — Segregação de interfaces | Portas pequenas e separadas: `RepositorioJogadores`, `RepositorioPartidas`, `GeradorCodigo`, `Embaralhador`. Um caso de uso recebe só as portas que usa. |
+| **I** — Segregação de interfaces | Portas pequenas e separadas: `RepositorioJogadores`, `RepositorioPartidas`, `GeradorCodigo`, `Embaralhador`. Um caso de uso recebe só as portas que usa. A porta de jogadores só tem a busca que algum caso de uso usa: `buscar_robo_por_apelido` existe porque `AdicionarRobo` precisa dela; não há busca de pessoas por apelido, que não é único. |
 | **D** — Inversão de dependência | Casos de uso e entidades dependem de abstrações (`use_cases/portas.py`, `Embaralhador`). As implementações concretas só são escolhidas em `app/container.py`. |
 
 ## Testes
@@ -111,7 +124,7 @@ infra (SQLite)┘         ▲
 - `tests/infra/`: um teste de integração do SQLite e outro das rotas, que
   confirmam que as peças encaixam.
 
-105 testes, com 98% de cobertura em `domain/` e `use_cases/`. O estilo é
+126 testes, com 98% de cobertura em `domain/` e `use_cases/`. O estilo é
 verificado com `flake8` (PEP-8, até 79 colunas).
 
 ## Uso de IA

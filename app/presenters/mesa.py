@@ -4,7 +4,7 @@ from collections import Counter
 from dataclasses import dataclass
 from typing import List, Optional
 
-from app.presenters.avatares import cor_do_avatar
+from app.presenters.avatares import AvatarVM, avatar_vm
 from app.presenters.cartas import FORMAS, CartaVM, apresentar_carta
 from domain.carta import Cor, TipoCarta
 from domain.excecoes import JogadaInvalida
@@ -16,8 +16,7 @@ LANCES_VISIVEIS = 12
 @dataclass(frozen=True)
 class OponenteVM:
     apelido: str
-    iniciais: str
-    cor_avatar: str
+    avatar: AvatarVM
     cartas: int
     situacao: str
     destaque: bool
@@ -94,8 +93,7 @@ def _oponente(partida: Partida, participante: Participante) -> OponenteVM:
         situacao = "Robô" if participante.robo else "Aguardando"
     return OponenteVM(
         apelido=participante.apelido,
-        iniciais=participante.iniciais,
-        cor_avatar=cor_do_avatar(participante.jogador_id),
+        avatar=avatar_vm(participante.avatar),
         cartas=len(participante.mao),
         situacao=situacao,
         destaque=da_vez or situacao == "Avisou Duno!",

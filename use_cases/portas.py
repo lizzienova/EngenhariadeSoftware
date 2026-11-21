@@ -18,7 +18,8 @@ class RepositorioJogadores(ABC):
     def buscar_por_id(self, jogador_id: int) -> Optional[Jogador]: ...
 
     @abstractmethod
-    def buscar_por_apelido(self, apelido: str) -> Optional[Jogador]: ...
+    def buscar_robo_por_apelido(self, apelido: str) -> Optional[Jogador]:
+        """Só robôs: o apelido de pessoas não é único (H01)."""
 
     @abstractmethod
     def salvar(self, jogador: Jogador) -> Jogador:

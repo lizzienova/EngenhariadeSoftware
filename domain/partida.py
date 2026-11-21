@@ -25,6 +25,7 @@ class Participante:
     robo: bool = False
     mao: List[Carta] = field(default_factory=list)
     avisou_duno: bool = False
+    avatar: int = 0
 
     @property
     def iniciais(self) -> str:
@@ -147,7 +148,10 @@ class Partida:
         if self.esta_cheia:
             raise EstadoInvalido("A sala está cheia.")
         self.participantes.append(
-            Participante(jogador.id, jogador.apelido, jogador.robo)
+            Participante(
+                jogador.id, jogador.apelido, jogador.robo,
+                avatar=jogador.avatar,
+            )
         )
 
     def remover_jogador(self, jogador_id: int) -> None:

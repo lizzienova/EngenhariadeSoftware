@@ -20,19 +20,55 @@
   </section>
 
   <section class="tela-entrar__form">
-    <form class="cartao-form" method="post" action="{{ url_for('auth.fazer_login') }}">
+    <form class="cartao-form" method="post" action="{{ url_for('auth.criar_perfil') }}" id="form-perfil" novalidate>
       <div class="pilha">
-        <h2 style="font-size: 24px;">Entrar</h2>
-        <p class="subtitulo">Use seu apelido. Se ele ainda não existir, criamos um jogador novo.</p>
+        <h2 style="font-size: 24px;">Criar perfil</h2>
+        <p class="subtitulo">Escolha como seus amigos vão te ver na sala. O perfil fica salvo neste dispositivo.</p>
       </div>
       {% include "_avisos.html" %}
       <div class="campo">
-        <label for="apelido">Apelido</label>
-        <input id="apelido" name="apelido" type="text" placeholder="ex.: bia_cartas" autocomplete="nickname" required autofocus>
-        <span class="ajuda">3 a 20 caracteres: letras, números e _</span>
+        <div class="campo__rotulo">
+          <label for="apelido">Apelido</label>
+          <span class="ajuda" id="contador" aria-live="polite">0/{{ apelido_max }}</span>
+        </div>
+        <input id="apelido" name="apelido" type="text" placeholder="ex.: bia_cartas" autocomplete="nickname"
+               minlength="{{ apelido_min }}" maxlength="{{ apelido_max }}" pattern="[A-Za-z0-9_]+"
+               aria-describedby="regra-apelido" required autofocus>
+        <span class="ajuda" id="regra-apelido">{{ apelido_min }} a {{ apelido_max }} caracteres: letras sem acento, números e _</span>
+        <span class="ajuda ajuda--erro" id="erro-apelido" role="alert" hidden>Use apenas letras sem acento, números e _ (sem espaços).</span>
       </div>
-      <button class="btn btn--primario btn--bloco" type="submit">Entrar</button>
+      <fieldset class="campo avatares">
+        <legend>Avatar</legend>
+        <div class="avatares__grade">
+          {% for a in avatares %}
+          <label class="avatares__opcao" title="{{ a.nome }}">
+            <input type="radio" name="avatar" value="{{ a.indice }}"{% if loop.first %} checked{% endif %}>
+            <span class="avatar avatar--g" style="background: {{ a.cor }}" aria-hidden="true">{{ a.simbolo }}</span>
+            <span class="visualmente-oculto">{{ a.nome }}</span>
+          </label>
+          {% endfor %}
+        </div>
+      </fieldset>
+      <button class="btn btn--primario btn--bloco" type="submit" id="salvar" disabled>Salvar</button>
     </form>
   </section>
 </main>
+<script>
+  (function () {
+    var campo = document.getElementById("apelido");
+    var contador = document.getElementById("contador");
+    var erro = document.getElementById("erro-apelido");
+    var salvar = document.getElementById("salvar");
+    var minimo = {{ apelido_min }}, maximo = {{ apelido_max }};
+    function validar() {
+      var valor = campo.value;
+      var caracteresOk = /^[A-Za-z0-9_]*$/.test(valor);
+      contador.textContent = valor.length + "/" + maximo;
+      erro.hidden = caracteresOk;
+      salvar.disabled = !(caracteresOk && valor.length >= minimo && valor.length <= maximo);
+    }
+    campo.addEventListener("input", validar);
+    validar();
+  })();
+</script>
 {% endblock %}

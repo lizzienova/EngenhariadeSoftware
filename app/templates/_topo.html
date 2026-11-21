@@ -10,7 +10,7 @@
   </nav>
   {% if jogador_atual %}
   <div class="usuario">
-    {{ avatar(jogador_atual.iniciais, jogador_atual.cor) }}
+    {{ avatar(jogador_atual.avatar) }}
     <strong>{{ jogador_atual.apelido }}</strong>
     <form method="post" action="{{ url_for('auth.sair') }}">
       <button class="btn btn--fantasma" type="submit">Sair</button>

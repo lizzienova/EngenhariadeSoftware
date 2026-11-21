@@ -25,6 +25,6 @@
 {%- endif %}</svg>
 {%- endmacro %}
 
-{% macro avatar(iniciais, cor, grande=false) -%}
-<span class="avatar{% if grande %} avatar--g{% endif %}" style="background: {{ cor }}" aria-hidden="true">{{ iniciais }}</span>
+{% macro avatar(a, grande=false) -%}
+<span class="avatar{% if grande %} avatar--g{% endif %}" style="background: {{ a.cor }}" title="{{ a.nome }}" aria-hidden="true">{{ a.simbolo }}</span>
 {%- endmacro %}

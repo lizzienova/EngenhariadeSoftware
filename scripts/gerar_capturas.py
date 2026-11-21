@@ -77,7 +77,10 @@ def popular(app, caminho_banco):
     casos = app.extensions["duno"]
     repo = RepositorioPartidasSQLite(BancoDeDados(caminho_banco))
     nomes = ["bia_cartas", "ana", "joao_p", "carol", "leo_dev", "marina"]
-    j = {n: casos.entrar_jogador.executar(n) for n in nomes}
+    j = {
+        n: casos.criar_perfil.executar(n, avatar=i)
+        for i, n in enumerate(nomes)
+    }
 
     def sala(anfitriao, nome, maximo, *convidados, privada=False):
         partida = casos.criar_partida.executar(
@@ -261,7 +264,10 @@ def main():
 
         anonimo = app.test_client()
         logado = app.test_client()
-        logado.post("/entrar", data={"apelido": "bia_cartas"})
+        # O apelido não é único (H01): entra como o perfil já criado em
+        # popular(), gravando a sessão em vez de criar um perfil novo.
+        with logado.session_transaction() as sessao:
+            sessao.update(jogador_id=1, apelido="bia_cartas", avatar=0)
 
         SAIDA.mkdir(parents=True, exist_ok=True)
         for arquivo, caminho, altura, login in TELAS:

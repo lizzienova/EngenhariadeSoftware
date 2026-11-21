@@ -179,6 +179,17 @@ serão definidas" pelas regras decididas, e o título se o nome mudar.
 
 **Pronto quando:** as respostas estão escritas e o PO validou.
 
+**Decisões registradas (21/11/2026):**
+
+| # | Decisão |
+| - | ------- |
+| 1 | O nome continua **Duno**. |
+| 7 | Primeira carta: só coringa e +4 voltam ao fundo do monte; carta de ação virada no início vale sem aplicar o efeito (comportamento implementado na Etapa 1). |
+| 8 | Robôs, lobby de salas públicas e histórico continuam. |
+| 9 | O README mantém HU1–HU6 e ganha a coluna com os IDs do backlog. |
+| 2 | O +2 acumula sobre o +2, **somando os valores**, desde que o jogador não tenha comprado carta antes de jogar o +2 na mesma vez. |
+| 3, 4, 5, 6 | Em aberto. A 3 precisa ser decidida antes da Etapa 8. |
+
 **Prompt (opcional, para apoiar a discussão):**
 
 ```text
@@ -198,7 +209,7 @@ Perguntas:
 
 ---
 
-### Etapa 1 — Domínio configurável (base para H03 e H05)
+### Etapa 1 — Domínio configurável (base para H03 e H05) ✅ concluída
 
 **Cobre:** pré-requisito de H03 (até 10 jogadores) e H05 (216 cartas).
 
@@ -240,7 +251,7 @@ Testes novos obrigatórios:
 
 ---
 
-### Etapa 2 — H01 Criar perfil com apelido e avatar (3 pts)
+### Etapa 2 — H01 Criar perfil com apelido e avatar (3 pts) ✅ concluída
 
 **Muda:** entidade `Jogador` (novo atributo `avatar`), use case
 `EntrarJogador`, repositório SQLite, rota/template de entrada, presenter de
@@ -580,7 +591,12 @@ marcador `[A DEFINIR]` nas telas.
 [cole o prompt de contexto]
 
 Tarefa: implementar a feature F04 (acúmulo de compra) conforme as decisões
-do grupo abaixo. [COLE AQUI AS RESPOSTAS DA ETAPA 0, PERGUNTAS 2 E 3]
+do grupo abaixo.
+
+Decisão 2: o +2 acumula sobre o +2 e os valores somam (+2 sobre +2 obriga o
+próximo a comprar 4, e assim por diante), desde que o jogador não tenha
+comprado carta antes de jogar o +2 na mesma vez.
+Decisão 3: [COLE AQUI A RESPOSTA SOBRE INVERTER CONTRA +2 COM 2 JOGADORES]
 
 Histórias:
 - H13 Acumular +2 sobre +2.

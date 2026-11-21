@@ -8,8 +8,9 @@ from domain.carta import Cor
 from domain.jogador import Jogador
 from domain.partida import Participante, Partida, StatusPartida
 from tests.fabricas import num
+from tests.fakes import GeradorCodigoFixo
 from use_cases.consultar_historico import ConsultarHistorico
-from use_cases.consultar_partidas import ConsultarLobby
+from use_cases.consultar_partidas import ConsultarLobby, ObterPartida
 from use_cases.criar_partida import CriarPartida
 from use_cases.excecoes import NaoEncontrado
 
@@ -55,6 +56,21 @@ class TestConsultarLobby:
         lobby = ConsultarLobby(partidas).executar(bia.id)
         assert [p.id for p in lobby.minhas_ativas] == [minha.id]
         assert [p.id for p in lobby.abertas] == [publica.id]
+
+
+class TestObterPartida:
+    def test_devolve_a_partida_salva(self, partidas, jogadores):
+        ana = jogadores.salvar(Jogador("ana", avatar=2))
+        criada = CriarPartida(
+            partidas, jogadores, GeradorCodigoFixo("K7Q2")
+        ).executar(ana.id, "Sala")
+        partida = ObterPartida(partidas).executar(criada.id)
+        assert partida == criada
+        assert partida.participante(ana.id).avatar == 2
+
+    def test_partida_inexistente(self, partidas):
+        with pytest.raises(NaoEncontrado, match="Partida não encontrada"):
+            ObterPartida(partidas).executar(999)
 
 
 class TestConsultarHistorico:

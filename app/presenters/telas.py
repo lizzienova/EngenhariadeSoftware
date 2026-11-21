@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 from typing import List, Optional
 
-from app.presenters.avatares import cor_do_avatar
+from app.presenters.avatares import AvatarVM, avatar_vm
 from domain.partida import Partida, StatusPartida
 from domain.regras import Regras
 from use_cases.consultar_partidas import Lobby
@@ -74,8 +74,7 @@ def apresentar_lobby(lobby: Lobby) -> LobbyVM:
 @dataclass(frozen=True)
 class JogadorSalaVM:
     apelido: str
-    iniciais: str
-    cor_avatar: str
+    avatar: AvatarVM
     anfitriao: bool
     voce: bool
     robo: bool
@@ -110,8 +109,7 @@ def apresentar_sala(partida: Partida, jogador_id: int) -> SalaVM:
         jogadores=[
             JogadorSalaVM(
                 apelido=p.apelido,
-                iniciais=p.iniciais,
-                cor_avatar=cor_do_avatar(p.jogador_id),
+                avatar=avatar_vm(p.avatar),
                 anfitriao=p.jogador_id == partida.anfitriao_id,
                 voce=p.jogador_id == jogador_id,
                 robo=p.robo,
@@ -140,8 +138,7 @@ def apresentar_sala(partida: Partida, jogador_id: int) -> SalaVM:
 class LinhaClassificacaoVM:
     posicao: int
     apelido: str
-    iniciais: str
-    cor_avatar: str
+    avatar: AvatarVM
     cartas: int
     pontos: int
     vencedor: bool
@@ -176,8 +173,7 @@ def apresentar_fim(partida: Partida, jogador_id: int) -> FimVM:
             LinhaClassificacaoVM(
                 posicao=posicao,
                 apelido=p.apelido,
-                iniciais=p.iniciais,
-                cor_avatar=cor_do_avatar(p.jogador_id),
+                avatar=avatar_vm(p.avatar),
                 cartas=len(p.mao),
                 pontos=partida.pontos_na_mao(p),
                 vencedor=p is vencedor,

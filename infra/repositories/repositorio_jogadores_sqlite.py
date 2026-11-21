@@ -14,23 +14,26 @@ class RepositorioJogadoresSQLite(RepositorioJogadores):
     def buscar_por_id(self, jogador_id: int) -> Optional[Jogador]:
         return self._buscar("SELECT * FROM jogadores WHERE id = ?", jogador_id)
 
-    def buscar_por_apelido(self, apelido: str) -> Optional[Jogador]:
+    def buscar_robo_por_apelido(self, apelido: str) -> Optional[Jogador]:
         return self._buscar(
-            "SELECT * FROM jogadores WHERE apelido = ?", apelido
+            "SELECT * FROM jogadores WHERE robo = 1 AND apelido = ?", apelido
         )
 
     def salvar(self, jogador: Jogador) -> Jogador:
+        valores = (jogador.apelido, int(jogador.robo), jogador.avatar)
         with self._banco.transacao() as conexao:
             if jogador.id is None:
                 cursor = conexao.execute(
-                    "INSERT INTO jogadores (apelido, robo) VALUES (?, ?)",
-                    (jogador.apelido, int(jogador.robo)),
+                    "INSERT INTO jogadores (apelido, robo, avatar) "
+                    "VALUES (?, ?, ?)",
+                    valores,
                 )
                 jogador.id = cursor.lastrowid
             else:
                 conexao.execute(
-                    "UPDATE jogadores SET apelido = ?, robo = ? WHERE id = ?",
-                    (jogador.apelido, int(jogador.robo), jogador.id),
+                    "UPDATE jogadores SET apelido = ?, robo = ?, avatar = ? "
+                    "WHERE id = ?",
+                    valores + (jogador.id,),
                 )
         return jogador
 
@@ -40,5 +43,8 @@ class RepositorioJogadoresSQLite(RepositorioJogadores):
         if linha is None:
             return None
         return Jogador(
-            apelido=linha["apelido"], id=linha["id"], robo=bool(linha["robo"])
+            apelido=linha["apelido"],
+            id=linha["id"],
+            robo=bool(linha["robo"]),
+            avatar=linha["avatar"],
         )
