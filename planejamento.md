@@ -463,7 +463,7 @@ Como implementar:
 
 ---
 
-### Etapa 6 — EN01 Servidor de partidas em tempo real (8 pts) — 6a ✅ concluída, 6b pendente
+### Etapa 6 — EN01 Servidor de partidas em tempo real (8 pts) ✅ concluída (6a e 6b)
 
 **Como o 6a foi feito (21/11/2026):** em vez de cada caso de uso chamar
 o `NotificadorSala`, o repositório de partidas é envolvido por um
@@ -477,6 +477,21 @@ segundo no SQLite.
 500 ms do DoD; navegadores reduzem timers de abas em segundo plano, o
 que pode marcar como desconectado quem só trocou de aba por muito
 tempo.
+
+**Como o 6b foi feito (21/11/2026):** `NotificadorWebSocket`
+(`infra/notificador_websocket.py`) guarda um canal por tela aberta, sob o
+código da sala, e substitui o `NotificadorNulo` no container. A rota
+`/partidas/<id>/ws` (`app/routes/tempo_real_routes.py`) verifica login,
+participação e WSS **antes** de aceitar a conexão. O sinal de presença
+passa a ir pelo canal a cada 10 s, e a consulta a cada segundo fica como
+alternativa quando o WebSocket não abre. Um teste de ponta a ponta com
+servidor e clientes reais confere os 500 ms, o isolamento entre salas e a
+recusa de WS sem TLS.
+
+**Riscos que continuam:** os canais ficam na memória de um processo
+(produção com um worker e threads; para escalar, Redis pub/sub); abas em
+segundo plano por muito tempo podem ter o sinal de presença atrasado pelo
+navegador.
 
 **Objetivo técnico:** substituir o `meta refresh` por atualização imediata
 da sala e da mesa.

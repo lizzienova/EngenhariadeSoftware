@@ -10,6 +10,7 @@ from typing import Optional
 from domain.baralho import Embaralhador
 from domain.robo import EstrategiaRoboSimples
 from infra.db.database import BancoDeDados
+from infra.notificador_websocket import NotificadorWebSocket
 from infra.repositories.repositorio_jogadores_sqlite import (
     RepositorioJogadoresSQLite,
 )
@@ -106,3 +107,10 @@ def montar_casos_de_uso(
         encerrar_salas_expiradas=EncerrarSalasExpiradas(partidas, relogio),
         sinalizar_presenca=SinalizarPresenca(partidas, relogio),
     )
+
+
+def criar_notificador_tempo_real() -> NotificadorWebSocket:
+    """EN01: o mesmo objeto avisa as salas (porta NotificadorSala, usada
+    pelo repositório) e guarda os canais abertos (usado pela rota de
+    WebSocket). Por isso ele é criado aqui e entregue aos dois lados."""
+    return NotificadorWebSocket()

@@ -4,7 +4,7 @@
 {% block classe_corpo %}corpo-mesa{% endblock %}
 {% block corpo %}
 {% set erros = get_flashed_messages(category_filter=["erro"]) %}
-<div hidden data-versao-url="{{ url_for('partida.versao', partida_id=mesa.partida_id) }}" data-versao="{{ mesa.versao }}"></div>
+<div hidden data-versao-url="{{ url_for('partida.versao', partida_id=mesa.partida_id) }}" data-ws-url="{{ url_for('tempo_real.canal', partida_id=mesa.partida_id) }}" data-versao="{{ mesa.versao }}"></div>
 <div class="mesa">
   <header class="mesa-topo">
     <div class="mesa-topo__info">

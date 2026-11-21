@@ -51,8 +51,8 @@ class SorteadorAleatorio(Sorteador):
 
 
 class NotificadorNulo(NotificadorSala):
-    """EN01, passo 6a: ninguém é avisado; as telas consultam a versão a
-    cada segundo. O passo 6b troca este por um notificador WebSocket."""
+    """Não avisa ninguém. É o padrão quando o container é montado sem
+    notificador (ex.: scripts); a aplicação web usa NotificadorWebSocket."""
 
     def notificar(self, codigo: str, versao: int) -> None:
         return None

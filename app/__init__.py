@@ -5,8 +5,12 @@ from datetime import timedelta
 from typing import Optional
 
 from flask import Flask, flash, redirect, request, session, url_for
+from werkzeug.middleware.proxy_fix import ProxyFix
 
-from app.container import montar_casos_de_uso
+from app.container import (
+    criar_notificador_tempo_real,
+    montar_casos_de_uso,
+)
 from app.presenters.avatares import avatar_vm
 from app.routes import registrar_rotas
 from domain.excecoes import ErroDominio
@@ -24,9 +28,21 @@ def create_app(config: Optional[dict] = None) -> Flask:
         PERMANENT_SESSION_LIFETIME=timedelta(days=365),
         SESSION_COOKIE_HTTPONLY=True,
         SESSION_COOKIE_SAMESITE="Lax",
+        # EN01/DoD: em homologação e produção, só WebSocket criptografado
+        # (WSS). Atrás de um proxy reverso com TLS, DUNO_PROXY_REVERSO=1
+        # faz o Flask confiar no cabeçalho X-Forwarded-Proto do proxy.
+        EXIGIR_WSS=os.environ.get("DUNO_EXIGIR_WSS") == "1",
+        PROXY_REVERSO=os.environ.get("DUNO_PROXY_REVERSO") == "1",
     )
     if config:
         app.config.update(config)
+    if app.config["PROXY_REVERSO"]:
+        app.wsgi_app = ProxyFix(app.wsgi_app, x_proto=1, x_host=1)
+
+    notificador = app.config.get("NOTIFICADOR") or (
+        criar_notificador_tempo_real()
+    )
+    app.extensions["duno_canais"] = notificador
 
     app.extensions["duno"] = montar_casos_de_uso(
         app.config["DATABASE"],
@@ -34,7 +50,7 @@ def create_app(config: Optional[dict] = None) -> Flask:
         gerador_codigo=app.config.get("GERADOR_CODIGO"),
         relogio=app.config.get("RELOGIO"),
         sorteador=app.config.get("SORTEADOR"),
-        notificador=app.config.get("NOTIFICADOR"),
+        notificador=notificador,
     )
     registrar_rotas(app)
     _registrar_tratamento_de_erros(app)

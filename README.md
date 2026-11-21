@@ -21,6 +21,20 @@ pip install -r requirements.txt
 python -m app.main          # abre em http://127.0.0.1:5000
 ```
 
+**Homologação e produção.** O tempo real usa WebSocket (`flask-sock`), e os
+canais abertos ficam na memória do processo: rode **um processo com
+threads** (ex.: `gunicorn -w 1 --threads 50 "app:create_app()"`) atrás de
+um proxy reverso com HTTPS, e defina:
+
+| Variável | Para quê |
+| -------- | -------- |
+| `DUNO_SECRET_KEY` | Chave secreta da sessão (obrigatório trocar). |
+| `DUNO_PROXY_REVERSO=1` | Confiar no `X-Forwarded-Proto` do proxy. |
+| `DUNO_EXIGIR_WSS=1` | Recusar WebSocket sem criptografia (DoD). |
+
+Para mais de um processo, seria preciso um intermediário de mensagens entre
+eles (ex.: Redis pub/sub) no lugar do `NotificadorWebSocket`.
+
 Para jogar sozinho, crie uma sala e use **Adicionar jogador robô**. Para jogar
 com outras pessoas, cada uma entra com seu apelido em outro navegador (ou
 numa janela anônima) e usa o código da sala.
@@ -72,13 +86,14 @@ carta (coringa e +4 voltam ao monte). A ordem da mesa é a ordem de
 entrada e quem começa é sorteado. Cada jogador recebe só as próprias
 cartas; dos adversários, só a quantidade.
 
-**EN01 — tempo real (passo 6a):** a sala de espera e a mesa consultam a
-versão da partida a cada segundo (`GET /partidas/<id>/versao`) e só
-recarregam quando ela muda. Cada consulta também é o sinal de presença:
-quem fica 60 s sem sinal aparece como *Sem conexão* para os outros, e
-volta ao normal quando a tela reabre. Só quem está na sala pode
-consultar a versão. O passo 6b (WebSocket) está no
-[planejamento](planejamento.md).
+**EN01 — tempo real:** a sala de espera e a mesa abrem um WebSocket com o
+servidor (`/partidas/<id>/ws`). Quando a partida muda, o servidor avisa só
+os jogadores daquela sala, e a tela recarrega. Pelo mesmo canal, a tela
+manda um sinal de presença a cada 10 s; quem fica 60 s sem sinal aparece
+como *Sem conexão* para os outros e volta ao normal quando a tela reabre.
+Antes de aceitar a conexão, o servidor exige login, que o jogador esteja
+na sala e, em produção, WSS. Se o WebSocket não abrir, a tela volta a
+consultar a versão a cada segundo (`GET /partidas/<id>/versao`).
 
 **Entidades:** `Jogador` (apelido e avatar), `Partida` (agregado com
 `Participante` e `Lance`) e
@@ -134,8 +149,9 @@ infra (SQLite)┘         ▲
   cada avatar ficam em `app/presenters/avatares.py`.
 - **Tempo real** (`use_cases/notificacao.py`): o repositório de partidas é
   envolvido por um decorador que, a cada `salvar`, avisa a sala pela porta
-  `NotificadorSala`. Hoje o aviso é nulo e as telas consultam a versão; no
-  WebSocket, basta trocar o notificador no container.
+  `NotificadorSala`. A implementação é `NotificadorWebSocket`
+  (`infra/notificador_websocket.py`), ligada no container; nenhum caso de
+  uso conhece WebSocket.
 - **Frameworks & drivers** (`infra/`, Flask, SQLite): a partida é guardada
   como JSON numa linha da tabela `partidas`, com colunas extras só para as
   consultas do lobby e do histórico.
@@ -158,10 +174,12 @@ infra (SQLite)┘         ▲
 - `tests/app/`: presenters; por exemplo, que o modelo da mesa não leva as
   cartas dos adversários (requisito de segurança do DoD).
 - `tests/domain/`: as regras do jogo (efeitos, Duno!, vitória, baralho).
-- `tests/infra/`: um teste de integração do SQLite e outro das rotas, que
-  confirmam que as peças encaixam.
+- `tests/infra/`: integração do SQLite e das rotas, e o WebSocket de ponta
+  a ponta: um servidor real numa thread e clientes WebSocket reais medem
+  se a mudança chega aos outros da sala em até 500 ms, se a sala B não
+  recebe eventos da sala A e se WS sem criptografia é recusado.
 
-181 testes, com 98% de cobertura em `domain/` e `use_cases/`. O estilo é
+192 testes, com 99% de cobertura em `domain/` e `use_cases/`. O estilo é
 verificado com `flake8` (PEP-8, até 79 colunas).
 
 ## Uso de IA
