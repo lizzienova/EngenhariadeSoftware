@@ -112,7 +112,8 @@ Levantamento feito lendo o código em 21/11/2026. Conferir antes de começar.
 | Risco | Impacto | Mitigação |
 | ----- | ------- | --------- |
 | Tempo real (EN01) é a maior incerteza técnica | Atrasa H03–H05 | Etapa 6 começa por uma versão simples (polling JSON) e só depois WebSocket; a interface de tela não muda |
-| Regras da casa ainda não decididas | Retrabalho no domínio | Etapa 0 obrigatória antes da Etapa 8; regras isoladas numa subclasse de `Regras` |
+| Regras da casa ainda não decididas | Retrabalho no domínio | Etapa 0 feita em 21/11/2026; os prompts das Etapas 8 e 8b listam o que ainda precisa ser perguntado ao grupo |
+| Regras de reação (corte e 9) dependem de tempo real e de ordem de chegada | Disputas injustas ou estado inconsistente | Etapa 8b só começa depois do WebSocket (6b); ordem de chegada resolvida no servidor (EN04) |
 | IA gerar código que fura as camadas | Perde nota em Clean Architecture/SOLID | Todo prompt repete as restrições; Etapa 9 tem prompt de auditoria |
 | Mudança de esquema SQLite (avatar, expiração) | Banco local quebra | Script de criação idempotente; apagar o `.db` local em desenvolvimento |
 | 216 cartas e até 10 jogadores mudam contas de testes antigos | Testes quebram em massa | Etapa 1 parametriza o baralho e ajusta fábricas de teste primeiro |
@@ -188,7 +189,22 @@ serão definidas" pelas regras decididas, e o título se o nome mudar.
 | 8 | Robôs, lobby de salas públicas e histórico continuam. |
 | 9 | O README mantém HU1–HU6 e ganha a coluna com os IDs do backlog. |
 | 2 | O +2 acumula sobre o +2, **somando os valores**, desde que o jogador não tenha comprado carta antes de jogar o +2 na mesma vez. |
-| 3, 4, 5, 6 | Em aberto. A 3 precisa ser decidida antes da Etapa 8. |
+| 3 | Inverter contra o +2: a compra **volta para o outro jogador**, o que não jogou o inverter (com dois jogadores, quem jogou o +2). |
+| 4 | A **regra do 7 (silêncio) sai do produto**: a aplicação não tem voz. Regra do 9: quem **bater na mesa por último compra 1 carta**. |
+| 5 | Depois de um corte, **o turno continua a partir de quem cortou**. |
+| 6 | O time tem **5 desenvolvedores** (o backlog supôs 4). |
+
+**Impacto das decisões 4 e 6 no backlog (ajustar no Jira):**
+
+- **H21 "Ficar em silêncio quando sair um 7" sai do backlog.** A feature F06
+  passa a cobrir as regras 1 e 5 da casa (corte e 9), não mais a 6.
+- **Capacidade da Sprint 1:** os 21 pontos foram calculados para 4
+  desenvolvedores. Com 5, a proporção daria cerca de 26 pontos (21 × 5 ÷ 4).
+  É só uma estimativa, porque ainda não há velocidade medida: o time pode
+  manter os 21 pontos como margem de segurança na primeira sprint ou puxar
+  mais um item pequeno, depois de estimá-lo no Planning Poker (candidatos:
+  H02 Editar apelido e avatar ou H06 Sair da sala e dono remover jogador).
+  A partir da Sprint 2 vale a velocidade real.
 
 **Prompt (opcional, para apoiar a discussão):**
 
@@ -596,7 +612,15 @@ do grupo abaixo.
 Decisão 2: o +2 acumula sobre o +2 e os valores somam (+2 sobre +2 obriga o
 próximo a comprar 4, e assim por diante), desde que o jogador não tenha
 comprado carta antes de jogar o +2 na mesma vez.
-Decisão 3: [COLE AQUI A RESPOSTA SOBRE INVERTER CONTRA +2 COM 2 JOGADORES]
+Decisão 3: inverter contra o +2 faz a compra voltar para o outro jogador,
+o que não jogou o inverter (com dois jogadores, quem jogou o +2).
+
+Pontos que as decisões não fecham e que você deve me perguntar antes de
+implementar (não decida sozinho):
+- Quando a compra volta pelo inverter, o valor acumulado volta inteiro?
+- Quem recebe a compra de volta pode responder de novo (outro +2 ou outro
+  inverter) ou é obrigado a comprar?
+- Com 3 ou mais jogadores, "o outro jogador" é quem jogou o último +2?
 
 Histórias:
 - H13 Acumular +2 sobre +2.
@@ -617,6 +641,61 @@ Antes de codar, proponha o desenho e espere minha aprovação:
 
 Depois da aprovação, implemente com testes de domínio para cada história,
 cobrindo fluxo principal, resposta inválida e jogador sem resposta.
+```
+
+---
+
+### Etapa 8b — F06 Regras de reação: corte e 9 (EN04, H19, H20)
+
+**Depende de:** Etapa 6b (WebSocket). As duas regras dependem de saber
+quem agiu primeiro ou por último; com polling de 1 s a disputa seria
+injusta. **H21 (regra do 7) foi retirada** pela decisão 4.
+
+**Abordagem:** as regras de reação são jogadas **fora da vez**, então não
+cabem no fluxo atual de `Partida`, que exige a vez em toda jogada. O
+servidor ordena as ações pela chegada (EN04) e o tempo entra pela porta
+`Relogio` da Etapa 3, nunca por `datetime.now()` no domínio.
+
+**Atualiza no README:** nova HU (ex.: HU8 — regras de reação, H19 e H20),
+tabela SOLID se surgir nova estratégia ou porta, captura da mesa.
+
+```text
+[cole o prompt de contexto]
+
+Tarefa: implementar a feature F06 (regras de reação) com as decisões do
+grupo abaixo. A regra do 7 (H21) NÃO entra: foi retirada do produto.
+
+Decisão 4: quando sai um 9, todos devem "bater na mesa"; quem bater por
+último compra 1 carta.
+Decisão 5: depois de um corte, o turno continua a partir de quem cortou.
+
+Itens:
+- EN04 Resolver jogadas simultâneas no servidor (quem chega primeiro).
+- H19 Cortar com carta idêntica (mesma cor e mesmo valor) fora da minha
+  vez.
+- H20 Bater na mesa quando sair um 9.
+
+Antes de codar, proponha o desenho e espere minha aprovação:
+1. Como Partida aceita uma jogada fora da vez (corte) sem enfraquecer a
+   validação das jogadas normais. Avalie um método separado
+   (ex.: cortar(jogador_id, carta_id)) em vez de relaxar _exigir_vez.
+2. Como o domínio representa a "janela do 9": quando abre, quem já bateu,
+   como e quando fecha (todos bateram ou acabou o tempo).
+3. Quem é "o último" quando alguém não bate dentro do tempo: proponha um
+   tempo-limite e me pergunte o valor antes de usar.
+4. Se um corte pode acontecer durante a janela do 9 ou durante um acúmulo
+   de +2 (Etapa 8), e o que acontece nesses casos. Pergunte-me; não decida.
+5. Como o servidor garante a ordem de chegada (EN04) com mais de uma
+   requisição ao mesmo tempo: o que fica no domínio e o que fica na
+   infraestrutura (ex.: trava por sala no repositório ou no notificador).
+6. Impacto no robô (domain/robo.py), na serialização e na tela da mesa
+   (botão "Bater na mesa" e aviso de corte).
+
+Depois da aprovação, implemente com testes de domínio cobrindo: corte
+válido com o turno seguindo a partir de quem cortou; corte com carta
+diferente recusado; 9 com todos batendo e o último comprando 1; 9 com
+jogador que não bate até o fim do tempo (relógio fake); duas ações
+chegando "ao mesmo tempo" resolvidas pela ordem de chegada.
 ```
 
 ---
@@ -695,6 +774,7 @@ Regere as capturas com scripts/gerar_capturas.py se as telas mudaram.
 | 6 | EN01 | 1 (fazer primeiro o 6a, por dependência) |
 | 7 | EN02, H07, H08, H09, EN03 | 2 |
 | 8 | H13–H16 (F04) | 3+ |
+| 8b | EN04, H19, H20 (F06; H21 retirada) | depois da 6b |
 | 9 | entrega A2 | antes do prazo |
 
 Observação: no backlog, EN01 vem primeiro por dependência. Aqui a Etapa 6
