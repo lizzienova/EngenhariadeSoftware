@@ -213,6 +213,41 @@ class TestRotas:
         assert enviadas == minhas
         assert not enviadas & do_dono
 
+    def test_versao_responde_json_para_quem_esta_na_sala(self, cliente):
+        cliente.post("/perfil", data={"apelido": "bia_cartas"})
+        cliente.post("/partidas", data={"nome": "Sala"})
+        resposta = cliente.get("/partidas/1/versao")
+        assert resposta.status_code == 200
+        assert resposta.headers["Cache-Control"] == "no-store"
+        assert isinstance(resposta.get_json()["versao"], int)
+
+    def test_versao_recusa_quem_nao_esta_na_sala(self, cliente):
+        dono = cliente.application.test_client()
+        dono.post("/perfil", data={"apelido": "dono"})
+        dono.post("/partidas", data={"nome": "Sala"})
+        cliente.post("/perfil", data={"apelido": "bia_cartas"})
+        assert cliente.get("/partidas/1/versao").status_code == 403
+        assert cliente.get("/partidas/99/versao").status_code == 404
+
+    def test_sala_usa_consulta_de_versao_em_vez_de_refresh(self, cliente):
+        cliente.post("/perfil", data={"apelido": "bia_cartas"})
+        html = cliente.post(
+            "/partidas", data={"nome": "Sala"}, follow_redirects=True
+        ).get_data(as_text=True)
+        assert 'http-equiv="refresh"' not in html
+        assert 'data-versao-url="/partidas/1/versao"' in html
+        assert "js/tempo_real.js" in html
+
+    def test_entrada_de_jogador_muda_a_versao_vista_pelo_dono(self, cliente):
+        dono = cliente.application.test_client()
+        dono.post("/perfil", data={"apelido": "dono"})
+        dono.post("/partidas", data={"nome": "Sala"})
+        antes = dono.get("/partidas/1/versao").get_json()["versao"]
+        cliente.post("/perfil", data={"apelido": "bia_cartas"})
+        cliente.post("/partidas/1/entrar")
+        depois = dono.get("/partidas/1/versao").get_json()["versao"]
+        assert depois > antes
+
     def test_sala_expirada_volta_ao_lobby_com_aviso(self, cliente, relogio):
         cliente.post("/perfil", data={"apelido": "bia_cartas"})
         cliente.post("/partidas", data={"nome": "Sala"})

@@ -22,6 +22,9 @@ class StatusPartida(str, Enum):
 # H03: sala sem partida iniciada expira depois deste tempo.
 TEMPO_PARA_EXPIRAR = timedelta(minutes=30)
 
+# EN01: jogador sem dar sinal por este tempo é considerado desconectado.
+TEMPO_SEM_SINAL = timedelta(seconds=60)
+
 
 @dataclass
 class Participante:
@@ -31,6 +34,8 @@ class Participante:
     mao: List[Carta] = field(default_factory=list)
     avisou_duno: bool = False
     avatar: int = 0
+    ultimo_sinal: Optional[datetime] = None
+    desconectado: bool = False
 
     @property
     def iniciais(self) -> str:
@@ -73,6 +78,9 @@ class Partida:
     turno: int = 0
     vencedor_id: Optional[int] = None
     lances: List[Lance] = field(default_factory=list)
+    # EN01: aumenta a cada mudança de estado; as telas comparam a versão
+    # que mostram com a do servidor para saber se precisam atualizar.
+    versao: int = 0
     criada_em: Optional[datetime] = None
     iniciada_em: Optional[datetime] = None
     finalizada_em: Optional[datetime] = None
@@ -171,6 +179,7 @@ class Partida:
                 avatar=jogador.avatar,
             )
         )
+        self._mudou()
 
     def remover_jogador(self, jogador_id: int) -> None:
         self._exigir_status(
@@ -181,6 +190,48 @@ class Partida:
         humanos = [p for p in self.participantes if not p.robo]
         if jogador_id == self.anfitriao_id and humanos:
             self.anfitriao_id = humanos[0].jogador_id
+        self._mudou()
+
+    # ----------------------------------------------------------------
+    # Presença (EN01)
+    # ----------------------------------------------------------------
+    def registrar_sinal(self, jogador_id: int, agora: datetime) -> bool:
+        """Registra que o jogador está com a tela aberta.
+
+        Devolve True se isso mudou o que os outros veem (o jogador estava
+        marcado como desconectado e voltou).
+        """
+        participante = self.participante(jogador_id)
+        participante.ultimo_sinal = agora
+        if not participante.desconectado:
+            return False
+        participante.desconectado = False
+        self._registrar(f"{participante.apelido} voltou para a mesa")
+        return True
+
+    def marcar_desconectados(self, agora: datetime) -> List[Participante]:
+        """Marca quem está sem sinal há 60 s ou mais e avisa a mesa.
+
+        Robôs não dão sinal, e quem ainda não deu nenhum sinal não é
+        marcado (acabou de entrar e a tela ainda está carregando).
+        """
+        if self.status not in (
+            StatusPartida.AGUARDANDO,
+            StatusPartida.EM_ANDAMENTO,
+        ):
+            return []
+        caidos = [
+            p
+            for p in self.participantes
+            if not p.robo
+            and not p.desconectado
+            and p.ultimo_sinal is not None
+            and agora - p.ultimo_sinal >= TEMPO_SEM_SINAL
+        ]
+        for participante in caidos:
+            participante.desconectado = True
+            self._registrar(f"{participante.apelido} perdeu a conexão")
+        return caidos
 
     def expirar(self, agora: datetime) -> bool:
         """Encerra a sala se ela expirou; diz se encerrou."""
@@ -407,4 +458,9 @@ class Partida:
             raise EstadoInvalido(mensagem)
 
     def _registrar(self, texto: str) -> None:
+        """Toda jogada registrada é uma mudança de estado."""
         self.lances.append(Lance(self.turno, texto))
+        self._mudou()
+
+    def _mudou(self) -> None:
+        self.versao += 1

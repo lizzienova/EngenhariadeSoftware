@@ -60,6 +60,17 @@ class GeradorCodigo(ABC):
         """Código para convidar jogadores (ex.: ``K7Q2MX``)."""
 
 
+class NotificadorSala(ABC):
+    """Porta para avisar quem está numa sala que o estado mudou (EN01).
+
+    Só os jogadores daquela sala são avisados. A implementação nula não
+    faz nada (as telas consultam a versão); a de WebSocket empurra o
+    aviso na hora."""
+
+    @abstractmethod
+    def notificar(self, codigo: str, versao: int) -> None: ...
+
+
 class Sorteador(ABC):
     """Porta para sortear quem começa a partida (H05).
 

@@ -374,3 +374,101 @@ class TestComprar:
         assert len(partida.participantes[0].mao) == 2
         assert partida.descarte == [AZUL_5]
         assert emb.chamadas == 1
+
+
+class TestVersao:
+    """EN01: a versão aumenta a cada mudança de estado."""
+
+    def test_aumenta_ao_entrar_sair_iniciar_jogar_e_comprar(self):
+        partida = sala(4)
+        versoes = [partida.versao]
+        partida.adicionar_jogador(Jogador("ana", id=1))
+        versoes.append(partida.versao)
+        partida.adicionar_jogador(Jogador("bia", id=2))
+        partida.adicionar_jogador(Jogador("carol", id=3))
+        partida.remover_jogador(3)
+        versoes.append(partida.versao)
+        partida.iniciar(1, EMB)
+        versoes.append(partida.versao)
+        da_vez = partida.participante_da_vez
+        jogavel = next(iter(partida.cartas_jogaveis(da_vez.jogador_id)), None)
+        if jogavel is None:
+            partida.comprar_carta(da_vez.jogador_id, EMB)
+        else:
+            partida.jogar_carta(da_vez.jogador_id, jogavel, EMB)
+        versoes.append(partida.versao)
+        partida.comprar_carta(partida.participante_da_vez.jogador_id, EMB)
+        versoes.append(partida.versao)
+        assert versoes == sorted(set(versoes))
+
+    def test_entrar_de_novo_nao_muda_a_versao(self):
+        partida = sala(4, "ana")
+        antes = partida.versao
+        partida.adicionar_jogador(Jogador("ana", id=1))
+        assert partida.versao == antes
+
+
+class TestPresenca:
+    """EN01: jogador sem sinal por 60 s é considerado desconectado."""
+
+    INICIO = datetime(2026, 11, 21, 10, 0)
+
+    def _mesa(self):
+        partida = partida_em_andamento(
+            [[num(Cor.AZUL, 1)], [num(Cor.AZUL, 2)], [num(Cor.AZUL, 3)]],
+            AZUL_5,
+            robos=(3,),
+        )
+        for jogador_id in (1, 2):
+            partida.registrar_sinal(jogador_id, self.INICIO)
+        return partida
+
+    def test_59_segundos_sem_sinal_ainda_conectado(self):
+        partida = self._mesa()
+        agora = self.INICIO + timedelta(seconds=59)
+        assert partida.marcar_desconectados(agora) == []
+
+    def test_60_segundos_sem_sinal_desconecta_e_avisa_a_mesa(self):
+        partida = self._mesa()
+        partida.registrar_sinal(1, self.INICIO + timedelta(seconds=30))
+        antes = partida.versao
+        caidos = partida.marcar_desconectados(
+            self.INICIO + timedelta(seconds=60)
+        )
+        assert [p.jogador_id for p in caidos] == [2]
+        assert partida.participante(2).desconectado
+        assert not partida.participante(1).desconectado
+        assert partida.lances[-1].texto == "jogador2 perdeu a conexão"
+        assert partida.versao > antes
+
+    def test_robo_e_quem_nunca_deu_sinal_nao_sao_marcados(self):
+        partida = partida_em_andamento(
+            [[num(Cor.AZUL, 1)], [num(Cor.AZUL, 2)]], AZUL_5, robos=(2,)
+        )
+        assert partida.marcar_desconectados(self.INICIO) == []
+
+    def test_quem_volta_e_desmarcado_e_a_mesa_ve(self):
+        partida = self._mesa()
+        partida.marcar_desconectados(self.INICIO + timedelta(minutes=2))
+        antes = partida.versao
+        assert partida.registrar_sinal(2, self.INICIO + timedelta(minutes=3))
+        assert not partida.participante(2).desconectado
+        assert partida.lances[-1].texto == "jogador2 voltou para a mesa"
+        assert partida.versao > antes
+
+    def test_sinal_comum_nao_muda_a_versao(self):
+        partida = self._mesa()
+        antes = partida.versao
+        agora = self.INICIO + timedelta(seconds=5)
+        assert not partida.registrar_sinal(1, agora)
+        assert partida.versao == antes
+
+    def test_partida_encerrada_nao_marca_ninguem(self):
+        partida = self._mesa()
+        partida.status = StatusPartida.FINALIZADA
+        agora = self.INICIO + timedelta(minutes=5)
+        assert partida.marcar_desconectados(agora) == []
+
+    def test_quem_nao_esta_na_partida_nao_da_sinal(self):
+        with pytest.raises(EstadoInvalido):
+            self._mesa().registrar_sinal(99, self.INICIO)

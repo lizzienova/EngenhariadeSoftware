@@ -48,6 +48,8 @@ def partida_para_json(partida: Partida) -> str:
                 "apelido": p.apelido,
                 "robo": p.robo,
                 "avatar": p.avatar,
+                "ultimo_sinal": _texto(p.ultimo_sinal),
+                "desconectado": p.desconectado,
                 "avisou_duno": p.avisou_duno,
                 "mao": [_carta_para_dict(c) for c in p.mao],
             }
@@ -61,6 +63,7 @@ def partida_para_json(partida: Partida) -> str:
         "turno": partida.turno,
         "vencedor_id": partida.vencedor_id,
         "lances": [[lance.turno, lance.texto] for lance in partida.lances],
+        "versao": partida.versao,
         "criada_em": _texto(partida.criada_em),
         "iniciada_em": _texto(partida.iniciada_em),
         "finalizada_em": _texto(partida.finalizada_em),
@@ -85,6 +88,8 @@ def partida_de_json(partida_id: int, texto: str) -> Partida:
                 robo=p["robo"],
                 # Partidas salvas antes da H01 não têm avatar.
                 avatar=p.get("avatar", 0),
+                ultimo_sinal=_data(p.get("ultimo_sinal")),
+                desconectado=p.get("desconectado", False),
                 avisou_duno=p["avisou_duno"],
                 mao=[_carta_de_dict(c) for c in p["mao"]],
             )
@@ -98,6 +103,8 @@ def partida_de_json(partida_id: int, texto: str) -> Partida:
         turno=dados["turno"],
         vencedor_id=dados["vencedor_id"],
         lances=[Lance(turno, texto) for turno, texto in dados["lances"]],
+        # Partidas salvas antes do EN01 não têm versão.
+        versao=dados.get("versao", 0),
         criada_em=_data(dados["criada_em"]),
         iniciada_em=_data(dados["iniciada_em"]),
         finalizada_em=_data(dados["finalizada_em"]),

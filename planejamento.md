@@ -463,7 +463,20 @@ Como implementar:
 
 ---
 
-### Etapa 6 — EN01 Servidor de partidas em tempo real (8 pts)
+### Etapa 6 — EN01 Servidor de partidas em tempo real (8 pts) — 6a ✅ concluída, 6b pendente
+
+**Como o 6a foi feito (21/11/2026):** em vez de cada caso de uso chamar
+o `NotificadorSala`, o repositório de partidas é envolvido por um
+decorador (`use_cases/notificacao.py`) que avisa a sala a cada `salvar`.
+Nenhum caso de uso mudou, e o 6b só troca o `NotificadorNulo` pelo de
+WebSocket no container. O sinal de presença é gravado no máximo a cada
+15 s por jogador, para a consulta de versão não virar uma escrita por
+segundo no SQLite.
+
+**Limitações conhecidas do 6a:** a consulta a cada 1 s não cumpre os
+500 ms do DoD; navegadores reduzem timers de abas em segundo plano, o
+que pode marcar como desconectado quem só trocou de aba por muito
+tempo.
 
 **Objetivo técnico:** substituir o `meta refresh` por atualização imediata
 da sala e da mesa.

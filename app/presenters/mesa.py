@@ -41,6 +41,7 @@ class MesaVM:
     monte: int
     mensagem: str
     lances: List[Lance]
+    versao: int
 
 
 def apresentar_mesa(partida: Partida, jogador_id: int) -> MesaVM:
@@ -69,6 +70,7 @@ def apresentar_mesa(partida: Partida, jogador_id: int) -> MesaVM:
         monte=len(partida.monte),
         mensagem=_mensagem(partida, minha_vez, bool(jogaveis), da_vez),
         lances=list(reversed(partida.lances))[:LANCES_VISIVEIS],
+        versao=partida.versao,
     )
 
 
@@ -83,7 +85,9 @@ def _oponentes_em_ordem(partida: Partida, eu: Participante):
 
 def _oponente(partida: Partida, participante: Participante) -> OponenteVM:
     da_vez = participante is partida.participante_da_vez
-    if da_vez:
+    if participante.desconectado:
+        situacao = "Sem conexão"
+    elif da_vez:
         situacao = "Jogando agora"
     elif participante.avisou_duno and len(participante.mao) == 1:
         situacao = "Avisou Duno!"

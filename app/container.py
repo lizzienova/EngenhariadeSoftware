@@ -19,6 +19,7 @@ from infra.repositories.repositorio_partidas_sqlite import (
 from infra.servicos import (
     EmbaralhadorAleatorio,
     GeradorCodigoAleatorio,
+    NotificadorNulo,
     RelogioDoSistema,
     SorteadorAleatorio,
 )
@@ -34,7 +35,14 @@ from use_cases.entrar_na_partida import EntrarNaPartida, SairDaPartida
 from use_cases.executar_jogadas_dos_robos import ExecutarJogadasDosRobos
 from use_cases.iniciar_partida import IniciarPartida
 from use_cases.jogar_carta import JogarCarta
-from use_cases.portas import GeradorCodigo, Relogio, Sorteador
+from use_cases.notificacao import RepositorioPartidasQueNotifica
+from use_cases.portas import (
+    GeradorCodigo,
+    NotificadorSala,
+    Relogio,
+    Sorteador,
+)
+from use_cases.sinalizar_presenca import SinalizarPresenca
 
 
 @dataclass(frozen=True)
@@ -53,6 +61,7 @@ class CasosDeUso:
     obter_partida: ObterPartida
     consultar_historico: ConsultarHistorico
     encerrar_salas_expiradas: EncerrarSalasExpiradas
+    sinalizar_presenca: SinalizarPresenca
 
 
 def montar_casos_de_uso(
@@ -61,11 +70,14 @@ def montar_casos_de_uso(
     gerador_codigo: Optional[GeradorCodigo] = None,
     relogio: Optional[Relogio] = None,
     sorteador: Optional[Sorteador] = None,
+    notificador: Optional[NotificadorSala] = None,
 ) -> CasosDeUso:
     banco = BancoDeDados(caminho_banco)
     banco.criar_tabelas()
     jogadores = RepositorioJogadoresSQLite(banco)
-    partidas = RepositorioPartidasSQLite(banco)
+    partidas = RepositorioPartidasQueNotifica(
+        RepositorioPartidasSQLite(banco), notificador or NotificadorNulo()
+    )
     embaralhador = embaralhador or EmbaralhadorAleatorio()
     gerador_codigo = gerador_codigo or GeradorCodigoAleatorio()
     relogio = relogio or RelogioDoSistema()
@@ -92,4 +104,5 @@ def montar_casos_de_uso(
         obter_partida=ObterPartida(partidas),
         consultar_historico=ConsultarHistorico(partidas, jogadores),
         encerrar_salas_expiradas=EncerrarSalasExpiradas(partidas, relogio),
+        sinalizar_presenca=SinalizarPresenca(partidas, relogio),
     )

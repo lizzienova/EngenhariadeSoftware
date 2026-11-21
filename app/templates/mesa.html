@@ -1,10 +1,10 @@
 {% extends "base.html" %}
 {% from "_macros.html" import avatar, carta, icone, verso %}
 {% block titulo %}Mesa · {{ mesa.nome }}{% endblock %}
-{% block cabeca %}{% if not mesa.minha_vez %}<meta http-equiv="refresh" content="3">{% endif %}{% endblock %}
 {% block classe_corpo %}corpo-mesa{% endblock %}
 {% block corpo %}
 {% set erros = get_flashed_messages(category_filter=["erro"]) %}
+<div hidden data-versao-url="{{ url_for('partida.versao', partida_id=mesa.partida_id) }}" data-versao="{{ mesa.versao }}"></div>
 <div class="mesa">
   <header class="mesa-topo">
     <div class="mesa-topo__info">
@@ -86,4 +86,5 @@
     </aside>
   </div>
 </div>
+<script src="{{ url_for('static', filename='js/tempo_real.js') }}"></script>
 {% endblock %}

@@ -78,6 +78,7 @@ class JogadorSalaVM:
     anfitriao: bool
     voce: bool
     robo: bool
+    desconectado: bool
 
 
 @dataclass(frozen=True)
@@ -97,6 +98,7 @@ class SalaVM:
     cartas_iniciais: int
     penalidade_sem_duno: int
     minutos_para_expirar: int
+    versao: int
 
 
 def apresentar_sala(partida: Partida, jogador_id: int) -> SalaVM:
@@ -114,6 +116,7 @@ def apresentar_sala(partida: Partida, jogador_id: int) -> SalaVM:
                 anfitriao=p.jogador_id == partida.anfitriao_id,
                 voce=p.jogador_id == jogador_id,
                 robo=p.robo,
+                desconectado=p.desconectado,
             )
             for p in partida.participantes
         ],
@@ -130,6 +133,7 @@ def apresentar_sala(partida: Partida, jogador_id: int) -> SalaVM:
         cartas_iniciais=regras.cartas_iniciais,
         penalidade_sem_duno=regras.penalidade_sem_duno,
         minutos_para_expirar=int(TEMPO_PARA_EXPIRAR.total_seconds() // 60),
+        versao=partida.versao,
     )
 
 

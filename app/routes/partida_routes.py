@@ -3,6 +3,7 @@
 from flask import (
     Blueprint,
     flash,
+    jsonify,
     redirect,
     render_template,
     request,
@@ -13,6 +14,7 @@ from app.presenters.mesa import apresentar_escolha_de_cor, apresentar_mesa
 from app.presenters.telas import apresentar_fim, apresentar_sala
 from app.routes._apoio import casos, jogador_id, login_obrigatorio
 from domain.excecoes import EstadoInvalido, JogadaInvalida
+from use_cases.excecoes import NaoEncontrado
 from domain.partida import StatusPartida
 
 bp = Blueprint("partida", __name__, url_prefix="/partidas/<int:partida_id>")
@@ -41,6 +43,22 @@ def ver(partida_id: int):
     if partida.status is StatusPartida.EM_ANDAMENTO:
         return render_template("mesa.html", mesa=apresentar_mesa(partida, eu))
     return render_template("fim.html", tela=apresentar_fim(partida, eu))
+
+
+@bp.get("/versao")
+@login_obrigatorio
+def versao(partida_id: int):
+    """EN01: a tela consulta a versão a cada segundo; a consulta também
+    é o sinal de presença. Só quem está na sala pode consultar."""
+    try:
+        atual = casos().sinalizar_presenca.executar(jogador_id(), partida_id)
+    except NaoEncontrado as erro:
+        return jsonify(erro=str(erro)), 404
+    except EstadoInvalido as erro:
+        return jsonify(erro=str(erro)), 403
+    resposta = jsonify(versao=atual)
+    resposta.headers["Cache-Control"] = "no-store"
+    return resposta
 
 
 @bp.post("/entrar")

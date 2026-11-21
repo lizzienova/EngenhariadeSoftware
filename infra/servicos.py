@@ -7,7 +7,12 @@ from typing import List, Optional
 
 from domain.baralho import Embaralhador
 from domain.carta import Carta
-from use_cases.portas import GeradorCodigo, Relogio, Sorteador
+from use_cases.portas import (
+    GeradorCodigo,
+    NotificadorSala,
+    Relogio,
+    Sorteador,
+)
 
 # H03: sem 0/O e 1/I (e também sem L), para ninguém errar ao digitar.
 ALFABETO_CODIGO = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"
@@ -43,3 +48,11 @@ class SorteadorAleatorio(Sorteador):
 
     def sortear_indice(self, total: int) -> int:
         return self._gerador.randrange(total)
+
+
+class NotificadorNulo(NotificadorSala):
+    """EN01, passo 6a: ninguém é avisado; as telas consultam a versão a
+    cada segundo. O passo 6b troca este por um notificador WebSocket."""
+
+    def notificar(self, codigo: str, versao: int) -> None:
+        return None

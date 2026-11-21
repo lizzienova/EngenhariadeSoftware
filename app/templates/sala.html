@@ -1,9 +1,9 @@
 {% extends "base.html" %}
 {% from "_macros.html" import avatar, icone %}
 {% block titulo %}{{ tela.nome }}{% endblock %}
-{% block cabeca %}<meta http-equiv="refresh" content="5">{% endblock %}
 {% block classe_conteudo %}conteudo--estreito{% endblock %}
 {% block conteudo %}
+{% if tela.participo %}<div hidden data-versao-url="{{ url_for('partida.versao', partida_id=tela.id) }}" data-versao="{{ tela.versao }}"></div>{% endif %}
 <nav class="trilha" aria-label="Caminho">
   <a href="{{ url_for('lobby.index') }}">Partidas</a><span aria-hidden="true">/</span><span>{{ tela.nome }}</span>
 </nav>
@@ -40,7 +40,7 @@
           <span>{{ j.apelido }}{% if j.voce %} (você){% endif %}</span>
           <span>{% if j.anfitriao %}Anfitrião{% elif j.robo %}Jogador robô{% else %}Na sala{% endif %}</span>
         </div>
-        {% if j.robo %}<span class="selo selo--neutro">Robô</span>{% else %}<span class="selo selo--ok">Pronto</span>{% endif %}
+        {% if j.robo %}<span class="selo selo--neutro">Robô</span>{% elif j.desconectado %}<span class="selo selo--aviso">Sem conexão</span>{% else %}<span class="selo selo--ok">Pronto</span>{% endif %}
       </li>
       {% endfor %}
       {% for _ in range(tela.vagas_livres) %}
@@ -122,4 +122,5 @@
     });
   })();
 </script>
+<script src="{{ url_for('static', filename='js/tempo_real.js') }}"></script>
 {% endblock %}

@@ -9,6 +9,7 @@ from domain.baralho import Embaralhador
 from domain.partida import StatusPartida
 from use_cases.portas import (
     GeradorCodigo,
+    NotificadorSala,
     Relogio,
     Sorteador,
     RepositorioJogadores,
@@ -121,8 +122,8 @@ class RelogioFixo(Relogio):
     def agora(self):
         return self._agora
 
-    def avancar(self, minutos):
-        self._agora += timedelta(minutes=minutos)
+    def avancar(self, minutos=0, segundos=0):
+        self._agora += timedelta(minutes=minutos, seconds=segundos)
 
 
 class SorteadorFixo(Sorteador):
@@ -135,3 +136,13 @@ class SorteadorFixo(Sorteador):
     def sortear_indice(self, total):
         self.totais.append(total)
         return self.indice
+
+
+class NotificadorQueRegistra(NotificadorSala):
+    """Guarda cada aviso (código da sala, versão) para os testes."""
+
+    def __init__(self):
+        self.avisos = []
+
+    def notificar(self, codigo, versao):
+        self.avisos.append((codigo, versao))

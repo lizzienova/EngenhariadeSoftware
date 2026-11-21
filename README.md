@@ -72,6 +72,14 @@ carta (coringa e +4 voltam ao monte). A ordem da mesa é a ordem de
 entrada e quem começa é sorteado. Cada jogador recebe só as próprias
 cartas; dos adversários, só a quantidade.
 
+**EN01 — tempo real (passo 6a):** a sala de espera e a mesa consultam a
+versão da partida a cada segundo (`GET /partidas/<id>/versao`) e só
+recarregam quando ela muda. Cada consulta também é o sinal de presença:
+quem fica 60 s sem sinal aparece como *Sem conexão* para os outros, e
+volta ao normal quando a tela reabre. Só quem está na sala pode
+consultar a versão. O passo 6b (WebSocket) está no
+[planejamento](planejamento.md).
+
 **Entidades:** `Jogador` (apelido e avatar), `Partida` (agregado com
 `Participante` e `Lance`) e
 `Carta` (com `Cor`, `TipoCarta` e o monte de dois baralhos, 216 cartas).
@@ -124,6 +132,10 @@ infra (SQLite)┘         ▲
   modelos de tela, então o template não decide nada sobre o jogo. Exemplo:
   o domínio guarda só o índice do avatar (0 a 11); cor, símbolo e nome de
   cada avatar ficam em `app/presenters/avatares.py`.
+- **Tempo real** (`use_cases/notificacao.py`): o repositório de partidas é
+  envolvido por um decorador que, a cada `salvar`, avisa a sala pela porta
+  `NotificadorSala`. Hoje o aviso é nulo e as telas consultam a versão; no
+  WebSocket, basta trocar o notificador no container.
 - **Frameworks & drivers** (`infra/`, Flask, SQLite): a partida é guardada
   como JSON numa linha da tabela `partidas`, com colunas extras só para as
   consultas do lobby e do histórico.
@@ -133,9 +145,9 @@ infra (SQLite)┘         ▲
 | Princípio | Onde |
 | --------- | ---- |
 | **S** — Responsabilidade única | Um caso de uso por classe (`JogarCarta`, `ComprarCarta`…). Presenters só formatam. O serializador só converte JSON. Os repositórios só persistem. |
-| **O** — Aberto/fechado | `Regras` (`domain/regras.py`) é uma estratégia: as regras do Duno entram como nova subclasse, sem mexer em `Partida`. O mesmo vale para `EstrategiaRobo`. |
+| **O** — Aberto/fechado | `Regras` (`domain/regras.py`) é uma estratégia: as regras do Duno entram como nova subclasse, sem mexer em `Partida`. O mesmo vale para `EstrategiaRobo`. `RepositorioPartidasQueNotifica` acrescenta o aviso de tempo real envolvendo o repositório (decorador), sem alterar nenhum caso de uso. |
 | **L** — Substituição de Liskov | `RepositorioPartidasSQLite` e `RepositorioPartidasEmMemoria` são intercambiáveis: os mesmos casos de uso rodam com qualquer um, em produção e nos testes. |
-| **I** — Segregação de interfaces | Portas pequenas e separadas: `RepositorioJogadores`, `RepositorioPartidas`, `GeradorCodigo`, `Embaralhador`, `Relogio`, `Sorteador`. Um caso de uso recebe só as portas que usa. Sortear quem começa (`Sorteador`) ficou separado de embaralhar cartas (`Embaralhador`), porque são necessidades diferentes. A porta de jogadores só tem a busca que algum caso de uso usa: `buscar_robo_por_apelido` existe porque `AdicionarRobo` precisa dela; não há busca de pessoas por apelido, que não é único. |
+| **I** — Segregação de interfaces | Portas pequenas e separadas: `RepositorioJogadores`, `RepositorioPartidas`, `GeradorCodigo`, `Embaralhador`, `Relogio`, `Sorteador`, `NotificadorSala`. Um caso de uso recebe só as portas que usa. Sortear quem começa (`Sorteador`) ficou separado de embaralhar cartas (`Embaralhador`), porque são necessidades diferentes. A porta de jogadores só tem a busca que algum caso de uso usa: `buscar_robo_por_apelido` existe porque `AdicionarRobo` precisa dela; não há busca de pessoas por apelido, que não é único. |
 | **D** — Inversão de dependência | Casos de uso e entidades dependem de abstrações (`use_cases/portas.py`, `Embaralhador`). As implementações concretas só são escolhidas em `app/container.py`. Exemplo: os casos de uso pedem o horário à porta `Relogio`; em produção ela é `RelogioDoSistema` (`infra/servicos.py`) e nos testes é `RelogioFixo`, que só anda quando o teste manda, o que permite testar a expiração de 30 minutos sem esperar. |
 
 ## Testes
@@ -149,7 +161,7 @@ infra (SQLite)┘         ▲
 - `tests/infra/`: um teste de integração do SQLite e outro das rotas, que
   confirmam que as peças encaixam.
 
-160 testes, com 98% de cobertura em `domain/` e `use_cases/`. O estilo é
+181 testes, com 98% de cobertura em `domain/` e `use_cases/`. O estilo é
 verificado com `flake8` (PEP-8, até 79 colunas).
 
 ## Uso de IA
