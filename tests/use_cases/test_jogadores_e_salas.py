@@ -219,6 +219,17 @@ class TestAdicionarRobo:
         salva = partidas.buscar_por_id(partida.id)
         assert [p.avatar for p in salva.participantes] == [7, 0]
 
+    def test_reaproveita_o_robo_em_outra_sala(
+        self, criar, partidas, jogadores, ana, bia
+    ):
+        sala_ana = criar.executar(ana.id, "Sala da Ana")
+        sala_bia = criar.executar(bia.id, "Sala da Bia")
+        adicionar = AdicionarRobo(partidas, jogadores)
+        robo_ana = adicionar.executar(ana.id, sala_ana.id).participantes[1]
+        robo_bia = adicionar.executar(bia.id, sala_bia.id).participantes[1]
+        assert robo_bia.apelido == "robo_1"
+        assert robo_bia.jogador_id == robo_ana.jogador_id
+
     def test_so_o_anfitriao_adiciona(
         self, criar, partidas, jogadores, ana, bia
     ):
