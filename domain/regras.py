@@ -28,6 +28,11 @@ class Regras(ABC):
     # Penalidade do "Duno!" só quando outro jogador denuncia.
     duno_por_denuncia = False
     penalidade_sem_duno = 2
+    # Tempo de cada jogada: quem não joga nesse tempo perde a vez e compra
+    # como se tivesse comprado; depois de algumas vezes seguidas assim, a
+    # pessoa sai da partida por ausência.
+    tempo_da_vez = timedelta(seconds=30)
+    faltas_para_remover = 3
 
     @abstractmethod
     def pode_jogar(self, carta: Carta, topo: Carta, cor_atual: Cor) -> bool:

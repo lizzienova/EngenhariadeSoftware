@@ -109,7 +109,8 @@ class TestComprarCarta:
                 [[num(Cor.VERDE, 1)], [num(Cor.VERDE, 2)]], AZUL_5
             )
         )
-        ComprarCarta(partidas, embaralhador).executar(1, partida.id)
+        comprar = ComprarCarta(partidas, embaralhador, RelogioFixo())
+        comprar.executar(1, partida.id)
         salva = partidas.buscar_por_id(partida.id)
         assert len(salva.participantes[0].mao) == 2
         assert salva.vez == 1
@@ -121,7 +122,9 @@ class TestComprarCarta:
             )
         )
         with pytest.raises(ForaDaVez):
-            ComprarCarta(partidas, embaralhador).executar(2, partida.id)
+            ComprarCarta(partidas, embaralhador, RelogioFixo()).executar(
+                2, partida.id
+            )
 
 
 class TestAvisarDuno:

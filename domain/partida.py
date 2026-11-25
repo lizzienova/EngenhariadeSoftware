@@ -1,9 +1,10 @@
 """Entidade Partida: o agregado que concentra as regras de uma rodada."""
 
+import math
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from enum import Enum
-from typing import List, Optional, Set
+from typing import Dict, List, Optional, Set
 
 from domain.baralho import Embaralhador, criar_baralho
 from domain.carta import Carta, Cor, TipoCarta
@@ -17,6 +18,13 @@ class StatusPartida(str, Enum):
     EM_ANDAMENTO = "em_andamento"
     FINALIZADA = "finalizada"
     EXPIRADA = "expirada"
+
+
+class MotivoRemocao(str, Enum):
+    """Por que alguém saiu da sala à força (e não pode voltar)."""
+
+    ANFITRIAO = "anfitriao"
+    AUSENCIA = "ausencia"
 
 
 # H03: sala sem partida iniciada expira depois deste tempo.
@@ -36,6 +44,8 @@ class Participante:
     avatar: int = 0
     ultimo_sinal: Optional[datetime] = None
     desconectado: bool = False
+    # Vezes seguidas em que o tempo da vez acabou sem a pessoa jogar.
+    faltas_seguidas: int = 0
 
     @property
     def iniciais(self) -> str:
@@ -89,6 +99,11 @@ class Partida:
     janela_nove_aberta: bool = False
     janela_nove_aberta_em: Optional[datetime] = None
     bateram: List[int] = field(default_factory=list)
+    # Tempo da vez: quando a vez atual começou a contar. Fica None até
+    # alguém marcar o início (ver ``cronometrar_vez``).
+    vez_desde: Optional[datetime] = None
+    # Quem saiu à força (pelo anfitrião ou por ausência) não pode voltar.
+    removidos: Dict[int, MotivoRemocao] = field(default_factory=dict)
     criada_em: Optional[datetime] = None
     iniciada_em: Optional[datetime] = None
     finalizada_em: Optional[datetime] = None
@@ -178,6 +193,18 @@ class Partida:
         mao = self.participante(jogador_id).mao
         return {carta.id for carta in mao if self.pode_jogar(carta)}
 
+    def motivo_da_remocao(self, jogador_id: int) -> Optional[MotivoRemocao]:
+        """Se o jogador foi tirado desta sala, diz por quê."""
+        return self.removidos.get(jogador_id)
+
+    def segundos_restantes_da_vez(self, agora: datetime) -> Optional[int]:
+        """Segundos que o jogador da vez ainda tem (None sem contagem:
+        robô na vez, janela do 9 aberta ou partida parada)."""
+        if not self._vez_cronometrada():
+            return None
+        restante = self.regras.tempo_da_vez - (agora - self.vez_desde)
+        return max(0, math.ceil(restante.total_seconds()))
+
     def classificacao(self) -> List[Participante]:
         """Vencedor primeiro; depois quem ficou com menos cartas."""
         return sorted(
@@ -195,6 +222,10 @@ class Partida:
         """H04: as mensagens seguem o texto do backlog."""
         if self.tem_jogador(jogador.id):
             return
+        if jogador.id in self.removidos:
+            raise EstadoInvalido(
+                "Você foi removido desta sala e não pode voltar."
+            )
         if self.status is StatusPartida.EM_ANDAMENTO:
             raise EstadoInvalido("Partida em andamento, aguarde a próxima")
         if self.status is StatusPartida.FINALIZADA:
@@ -220,6 +251,81 @@ class Partida:
         if jogador_id == self.anfitriao_id and humanos:
             self.anfitriao_id = humanos[0].jogador_id
         self._mudou()
+
+    # ----------------------------------------------------------------
+    # Anfitrião e ausência: remover jogadores e tempo da vez
+    # ----------------------------------------------------------------
+    def expulsar(
+        self,
+        solicitante_id: int,
+        alvo_id: int,
+        embaralhador: Embaralhador,
+        agora: Optional[datetime] = None,
+    ) -> None:
+        """O anfitrião tira alguém da sala de espera ou da mesa.
+
+        Quem é removido não pode voltar para esta sala. Na mesa, as cartas
+        da pessoa voltam para o fundo do monte e a partida segue sem ela.
+        """
+        if self.status not in (
+            StatusPartida.AGUARDANDO,
+            StatusPartida.EM_ANDAMENTO,
+        ):
+            raise EstadoInvalido("Esta partida já terminou.")
+        if solicitante_id != self.anfitriao_id:
+            raise EstadoInvalido("Só o anfitrião pode remover jogadores.")
+        if alvo_id == solicitante_id:
+            raise EstadoInvalido("Você não pode remover a si mesmo.")
+        alvo = next(
+            (p for p in self.participantes if p.jogador_id == alvo_id), None
+        )
+        if alvo is None:
+            raise EstadoInvalido("Esse jogador não está na sala.")
+        anfitriao = self.participante(solicitante_id)
+        self._registrar(f"{anfitriao.apelido} removeu {alvo.apelido}")
+        self._retirar(alvo, MotivoRemocao.ANFITRIAO, embaralhador, agora)
+        self._acertar_relogio_da_vez(agora)
+
+    def cronometrar_vez(self, agora: datetime) -> bool:
+        """Começa a contar o tempo da vez, se ainda não começou.
+
+        Os comandos que recebem ``agora`` já marcam o início da vez nova;
+        isto cobre o resto (por exemplo, uma partida salva antes do tempo
+        da vez existir). Diz se marcou."""
+        if self.vez_desde is not None or (
+            self.status is not StatusPartida.EM_ANDAMENTO
+        ):
+            return False
+        self.vez_desde = agora
+        return True
+
+    def estourar_tempo_da_vez(
+        self, agora: datetime, embaralhador: Embaralhador
+    ) -> bool:
+        """Quem não jogou dentro do tempo perde a vez e compra (1 carta,
+        ou o total de uma compra acumulada). Depois de
+        ``regras.faltas_para_remover`` vezes seguidas, sai da partida por
+        ausência. Diz se o tempo tinha acabado."""
+        if self.segundos_restantes_da_vez(agora) != 0:
+            return False
+        atrasado = self.participante_da_vez
+        atrasado.faltas_seguidas += 1
+        segundos = int(self.regras.tempo_da_vez.total_seconds())
+        self._registrar(
+            f"{atrasado.apelido} não jogou em {segundos} s e perdeu a vez"
+        )
+        self._comprar_e_passar_a_vez(atrasado, embaralhador)
+        limite = self.regras.faltas_para_remover
+        if atrasado.faltas_seguidas >= limite:
+            self._registrar(
+                f"{atrasado.apelido} saiu por ausência ({limite} vezes "
+                "seguidas sem jogar)"
+            )
+            self._retirar(
+                atrasado, MotivoRemocao.AUSENCIA, embaralhador, agora
+            )
+        self._acertar_relogio_da_vez(agora)
+        return True
 
     # ----------------------------------------------------------------
     # Presença (EN01)
@@ -305,6 +411,7 @@ class Partida:
         self.iniciada_em = agora
         self._registrar(f"Partida iniciada. Primeira carta: {primeira.nome}.")
         self._registrar(f"{self.participante_da_vez.apelido} começa jogando")
+        self._acertar_relogio_da_vez(agora)
 
     # ----------------------------------------------------------------
     # Comandos da mesa
@@ -332,6 +439,7 @@ class Partida:
             texto += f" → {self.cor_atual.nome}"
         self._registrar(texto)
         self._depois_de_descartar(participante, carta, embaralhador, agora)
+        self._acertar_relogio_da_vez(agora)
         return carta
 
     def descartar(
@@ -404,6 +512,7 @@ class Partida:
         self._aplicar_efeito_de_varias(primeira, len(cartas), embaralhador)
         if self.regras.bate_no_nove and primeira.numero == 9:
             self._abrir_janela_do_nove(agora)
+        self._acertar_relogio_da_vez(agora)
         return cartas
 
     def denunciar_duno(
@@ -479,11 +588,13 @@ class Partida:
             )
 
         participante.mao.remove(carta)
+        participante.faltas_seguidas = 0
         self.descarte.append(carta)
         self.cor_atual = carta.cor
         self.vez = self.participantes.index(participante)
         self._registrar(f"{participante.apelido} cortou com {carta.nome}")
         self._depois_de_descartar(participante, carta, embaralhador, agora)
+        self._acertar_relogio_da_vez(agora)
         return carta
 
     # ----------------------------------------------------------------
@@ -506,9 +617,11 @@ class Partida:
         if jogador_id in self.bateram:
             return
         self.bateram.append(jogador_id)
+        participante.faltas_seguidas = 0
         self._registrar(f"{participante.apelido} bateu na mesa")
         if len(self.bateram) == len(self.participantes):
             self._fechar_janela_do_nove(embaralhador)
+        self._acertar_relogio_da_vez(agora)
 
     def resolver_janela_do_nove(
         self, agora: datetime, embaralhador: Embaralhador
@@ -519,16 +632,27 @@ class Partida:
         if agora - self.janela_nove_aberta_em < self.regras.tempo_para_bater:
             return False
         self._fechar_janela_do_nove(embaralhador)
+        self._acertar_relogio_da_vez(agora)
         return True
 
     def comprar_carta(
-        self, jogador_id: int, embaralhador: Embaralhador
+        self,
+        jogador_id: int,
+        embaralhador: Embaralhador,
+        agora: Optional[datetime] = None,
     ) -> Optional[Carta]:
         """Compra uma carta e passa a vez (regra provisória).
 
         Com compra acumulada (F04), compra o total e perde a vez."""
         self._exigir_janela_fechada()
         participante = self._exigir_vez(jogador_id)
+        comprada = self._comprar_e_passar_a_vez(participante, embaralhador)
+        self._acertar_relogio_da_vez(agora)
+        return comprada
+
+    def _comprar_e_passar_a_vez(
+        self, participante: Participante, embaralhador: Embaralhador
+    ) -> Optional[Carta]:
         if self.compra_acumulada:
             total = self.compra_acumulada
             compradas = self._comprar_para(participante, total, embaralhador)
@@ -654,6 +778,8 @@ class Partida:
         self.janela_nove_aberta = False
         self.janela_nove_aberta_em = None
         self.bateram = []
+        # A vez volta a contar do zero quando a janela fecha.
+        self.vez_desde = None
         quantidade = self.regras.penalidade_bater
         for participante in penalizados:
             self._comprar_para(participante, quantidade, embaralhador)
@@ -739,6 +865,7 @@ class Partida:
         self.quem_passou_compra = self.vez
         self.vez = destino
         self.turno += 1
+        self.vez_desde = None
         self._registrar(
             f"{self.participante_da_vez.apelido} tem de responder ou "
             f"comprar {self.compra_acumulada}"
@@ -790,6 +917,109 @@ class Partida:
     def _avancar(self, passos: int) -> None:
         self.vez = self._indice_apos(passos)
         self.turno += 1
+        self.vez_desde = None
+
+    def _acertar_relogio_da_vez(self, agora: Optional[datetime]) -> None:
+        """Depois de um comando, a vez nova começa a contar agora."""
+        if agora is not None:
+            self.cronometrar_vez(agora)
+
+    def _vez_cronometrada(self) -> bool:
+        return (
+            self.status is StatusPartida.EM_ANDAMENTO
+            and not self.janela_nove_aberta
+            and self.vez_desde is not None
+            and not self.participante_da_vez.robo
+        )
+
+    def _retirar(
+        self,
+        participante: Participante,
+        motivo: MotivoRemocao,
+        embaralhador: Embaralhador,
+        agora: Optional[datetime],
+    ) -> None:
+        """Tira o participante da sala (anfitrião ou ausência)."""
+        indice = self.participantes.index(participante)
+        if not participante.robo:
+            self.removidos[participante.jogador_id] = motivo
+        self.participantes.pop(indice)
+        if participante.jogador_id in self.bateram:
+            self.bateram.remove(participante.jogador_id)
+        if participante.jogador_id == self.anfitriao_id:
+            humanos = [p for p in self.participantes if not p.robo]
+            if humanos:
+                self.anfitriao_id = humanos[0].jogador_id
+                self._registrar(f"{humanos[0].apelido} agora é o anfitrião")
+        if self.status is not StatusPartida.EM_ANDAMENTO:
+            self._mudou()
+            return
+        # As cartas de quem saiu voltam para o fundo do monte.
+        self.monte[0:0] = participante.mao
+        participante.mao = []
+        self._ajustar_vez_apos_saida(indice)
+        if self._encerrar_se_faltar_gente(agora):
+            return
+        if self.janela_nove_aberta and len(self.bateram) == len(
+            self.participantes
+        ):
+            self._fechar_janela_do_nove(embaralhador)
+
+    def _ajustar_vez_apos_saida(self, indice: int) -> None:
+        """Corrige os índices da mesa depois que o participante da
+        posição ``indice`` saiu."""
+        era_da_vez = indice == self.vez
+        if indice < self.vez:
+            self.vez -= 1
+        elif era_da_vez:
+            # A vez passa para quem jogaria depois de quem saiu.
+            total = len(self.participantes)
+            self.vez = (indice if self.sentido == 1 else indice - 1) % total
+        if self.quem_passou_compra is not None:
+            if self.quem_passou_compra > indice:
+                self.quem_passou_compra -= 1
+            elif self.quem_passou_compra == indice:
+                self.quem_passou_compra = None
+        if era_da_vez:
+            if self.compra_acumulada:
+                self._registrar(
+                    f"A compra acumulada de {self.compra_acumulada} foi "
+                    "cancelada"
+                )
+            self.compra_acumulada = 0
+            self.quem_passou_compra = None
+            self.turno += 1
+            self.vez_desde = None
+            self._registrar(f"Vez de {self.participante_da_vez.apelido}")
+        elif self.compra_acumulada and self.quem_passou_compra is None:
+            # Quem passou a compra saiu: um inverter devolve ao anterior.
+            self.quem_passou_compra = self._indice_apos(-1)
+
+    def _encerrar_se_faltar_gente(self, agora: Optional[datetime]) -> bool:
+        """Com um só participante, ou só robôs, a partida acaba: vence
+        quem tem menos cartas."""
+        humanos = [p for p in self.participantes if not p.robo]
+        if len(self.participantes) >= 2 and humanos:
+            return False
+        vencedor = min(self.participantes, key=lambda p: len(p.mao))
+        self.status = StatusPartida.FINALIZADA
+        self.vencedor_id = vencedor.jogador_id
+        self.finalizada_em = agora
+        self.janela_nove_aberta = False
+        self.janela_nove_aberta_em = None
+        self.bateram = []
+        self.compra_acumulada = 0
+        self.quem_passou_compra = None
+        if len(self.participantes) == 1:
+            self._registrar(
+                f"{vencedor.apelido} venceu: não sobrou adversário na mesa"
+            )
+        else:
+            self._registrar(
+                "Só sobraram robôs na mesa; venceu quem tinha menos cartas: "
+                f"{vencedor.apelido}"
+            )
+        return True
 
     def _exigir_vez(self, jogador_id: int) -> Participante:
         self._exigir_status(
@@ -799,6 +1029,9 @@ class Partida:
         da_vez = self.participante_da_vez
         if da_vez.jogador_id != jogador_id:
             raise ForaDaVez(f"Agora é a vez de {da_vez.apelido}.")
+        # Agir na própria vez mostra que a pessoa está presente. Se a
+        # jogada for recusada, nada é salvo, e as faltas continuam valendo.
+        participante.faltas_seguidas = 0
         return participante
 
     def _exigir_sala_aberta(self) -> None:

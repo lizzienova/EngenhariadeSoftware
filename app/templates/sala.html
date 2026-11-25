@@ -41,6 +41,12 @@
           <span>{% if j.anfitriao %}Anfitrião{% elif j.robo %}Jogador robô{% else %}Na sala{% endif %}</span>
         </div>
         {% if j.robo %}<span class="selo selo--neutro">Robô</span>{% elif j.desconectado %}<span class="selo selo--aviso">Sem conexão</span>{% else %}<span class="selo selo--ok">Pronto</span>{% endif %}
+        {% if j.pode_remover %}
+        <form method="post" action="{{ url_for('partida.remover', partida_id=tela.id) }}" class="jogador-linha__remover" data-confirmar="Remover {{ j.apelido }} da sala?{% if not j.robo %} Ele não poderá voltar.{% endif %}">
+          <input type="hidden" name="alvo" value="{{ j.jogador_id }}">
+          <button class="btn btn--perigo btn--pequeno" type="submit" aria-label="Remover {{ j.apelido }} da sala">Remover</button>
+        </form>
+        {% endif %}
       </li>
       {% endfor %}
       {% for _ in range(tela.vagas_livres) %}
@@ -61,6 +67,8 @@
           <dt>Esqueceu de avisar "Duno!"</dt><dd>+{{ tela.penalidade_sem_duno }} cartas</dd>
           <dt>Ao comprar do monte</dt><dd>Passa a vez</dd>
           <dt>Acúmulo de +2 e +4</dt><dd>{{ "Sim" if tela.acumula_compra else "Não" }}</dd>
+          <dt>Tempo para jogar</dt><dd>{{ tela.segundos_da_vez }} s por vez</dd>
+          <dt>Sem jogar {{ tela.faltas_para_remover }} vezes seguidas</dt><dd>Sai da partida</dd>
           <dt>Sala sem começar expira em</dt><dd>{{ tela.minutos_para_expirar }} min</dd>
         </dl>
       </div>

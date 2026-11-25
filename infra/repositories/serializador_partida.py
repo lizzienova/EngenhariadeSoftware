@@ -5,7 +5,13 @@ from datetime import datetime
 from typing import Optional
 
 from domain.carta import Carta, Cor, TipoCarta
-from domain.partida import Lance, Participante, Partida, StatusPartida
+from domain.partida import (
+    Lance,
+    MotivoRemocao,
+    Participante,
+    Partida,
+    StatusPartida,
+)
 from domain.regras import regras_por_nome
 
 
@@ -51,6 +57,7 @@ def partida_para_json(partida: Partida) -> str:
                 "avatar": p.avatar,
                 "ultimo_sinal": _texto(p.ultimo_sinal),
                 "desconectado": p.desconectado,
+                "faltas_seguidas": p.faltas_seguidas,
                 "avisou_duno": p.avisou_duno,
                 "mao": [_carta_para_dict(c) for c in p.mao],
             }
@@ -71,6 +78,11 @@ def partida_para_json(partida: Partida) -> str:
         "janela_nove_aberta": partida.janela_nove_aberta,
         "janela_nove_aberta_em": _texto(partida.janela_nove_aberta_em),
         "bateram": partida.bateram,
+        "vez_desde": _texto(partida.vez_desde),
+        "removidos": [
+            [jogador_id, motivo.value]
+            for jogador_id, motivo in partida.removidos.items()
+        ],
         "criada_em": _texto(partida.criada_em),
         "iniciada_em": _texto(partida.iniciada_em),
         "finalizada_em": _texto(partida.finalizada_em),
@@ -97,6 +109,7 @@ def partida_de_json(partida_id: int, texto: str) -> Partida:
                 avatar=p.get("avatar", 0),
                 ultimo_sinal=_data(p.get("ultimo_sinal")),
                 desconectado=p.get("desconectado", False),
+                faltas_seguidas=p.get("faltas_seguidas", 0),
                 avisou_duno=p["avisou_duno"],
                 mao=[_carta_de_dict(c) for c in p["mao"]],
             )
@@ -119,6 +132,12 @@ def partida_de_json(partida_id: int, texto: str) -> Partida:
         janela_nove_aberta=dados.get("janela_nove_aberta", False),
         janela_nove_aberta_em=_data(dados.get("janela_nove_aberta_em")),
         bateram=dados.get("bateram", []),
+        # Partidas salvas antes do tempo da vez não têm estes campos.
+        vez_desde=_data(dados.get("vez_desde")),
+        removidos={
+            jogador_id: MotivoRemocao(motivo)
+            for jogador_id, motivo in dados.get("removidos", [])
+        },
         criada_em=_data(dados["criada_em"]),
         iniciada_em=_data(dados["iniciada_em"]),
         finalizada_em=_data(dados["finalizada_em"]),

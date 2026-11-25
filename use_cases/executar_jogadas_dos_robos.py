@@ -44,7 +44,9 @@ class ExecutarJogadasDosRobos:
         robo = partida.participante_da_vez
         jogada = self._estrategia.escolher(partida, robo)
         if jogada is None:
-            partida.comprar_carta(robo.jogador_id, self._embaralhador)
+            partida.comprar_carta(
+                robo.jogador_id, self._embaralhador, self._relogio.agora()
+            )
             return
         if len(robo.mao) == 2:
             partida.avisar_duno(robo.jogador_id)

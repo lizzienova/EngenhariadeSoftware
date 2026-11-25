@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block titulo %}Fora da sala{% endblock %}
+{% block classe_conteudo %}conteudo--estreito{% endblock %}
+{% block conteudo %}
+<section class="painel">
+  <div class="painel__corpo pilha" style="gap: 16px;">
+    <span class="sobretitulo">{{ nome }}</span>
+    <h1 class="titulo-pagina">Você não está mais nesta sala</h1>
+    <p class="subtitulo" role="status">{{ aviso }}</p>
+    <a class="btn btn--primario btn--bloco" href="{{ url_for('lobby.index') }}">Voltar às partidas</a>
+  </div>
+</section>
+{% endblock %}

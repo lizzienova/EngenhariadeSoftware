@@ -11,9 +11,9 @@
    toque, continua ligado durante a partida inteira.
 
    Na mesa também ficam: seleção de várias cartas na ordem do toque (H25),
-   toque duplo para descartar, escolha de cor do curinga, sons, animações
-   e a contagem do 9 (H20). Sem JavaScript, os formulários continuam
-   funcionando com recarga normal. */
+   toque duplo para descartar, escolha de cor do curinga, sons, animações,
+   a contagem do 9 (H20) e a contagem da vez (HU9). Sem JavaScript, os
+   formulários continuam funcionando com recarga normal. */
 (function () {
   "use strict";
 
@@ -108,8 +108,14 @@
       minhaVez: elemento.getAttribute("data-minha-vez") === "sim",
       janela: elemento.getAttribute("data-janela-id") || "",
       segundos: Number(elemento.getAttribute("data-segundos") || 5),
+      tempoVez: lerNumero(elemento.getAttribute("data-tempo-vez")),
+      tempoTotal: Number(elemento.getAttribute("data-tempo-total") || 30),
       erro: elemento.getAttribute("data-erro") === "sim"
     };
+  }
+
+  function lerNumero(texto) {
+    return texto === null || texto === "" ? null : Number(texto);
   }
 
   function animar(seletor, classe) {
@@ -132,6 +138,7 @@
     if (depois.janela && depois.janela !== antes.janela) { sons.nove(); }
     if (depois.erro) { sons.erro(); }
     acompanharJanela(depois);
+    acompanharVez(depois);
   }
 
   // ------------------------------------------------- contagem do 9
@@ -167,6 +174,47 @@
       return;
     }
     contagem.relogio = setTimeout(passarSegundo, 200);
+  }
+
+  // ---------------------------------------- contagem da vez (HU9)
+  // Toda mesa nova traz quantos segundos faltam, contados pelo servidor;
+  // a tela só conta para baixo a partir daí (não usa o relógio do
+  // aparelho, que pode estar errado). No zero, pede a mesa de novo: o
+  // servidor passa a vez de quem não jogou.
+  var vez = { fim: 0, total: 30, minha: false, mostrado: null, relogio: null };
+
+  function acompanharVez(estado) {
+    clearTimeout(vez.relogio);
+    if (estado.tempoVez === null) { return; }
+    vez.fim = Date.now() + estado.tempoVez * 1000;
+    vez.total = estado.tempoTotal || 30;
+    vez.minha = estado.minhaVez;
+    vez.mostrado = null;
+    passarSegundoDaVez();
+  }
+
+  function passarSegundoDaVez() {
+    clearTimeout(vez.relogio);
+    var numero = document.querySelector("[data-tempo-numero]");
+    if (!numero) { return; }
+    var restanteMs = Math.max(0, vez.fim - Date.now());
+    var restante = Math.ceil(restanteMs / 1000);
+    var barra = document.querySelector("[data-tempo-barra]");
+    if (barra) {
+      barra.style.width = Math.min(100, 100 * restanteMs / (vez.total * 1000)) + "%";
+    }
+    if (restante !== vez.mostrado) {
+      vez.mostrado = restante;
+      numero.textContent = String(restante);
+      var caixa = document.querySelector("[data-tempo-vez-caixa]");
+      if (caixa) { caixa.classList.toggle("tempo-vez--urgente", restante <= 5); }
+      if (vez.minha && restante > 0 && restante <= 5) { sons.tique(); }
+    }
+    if (restante === 0) {
+      vez.relogio = setTimeout(atualizar, 700);
+      return;
+    }
+    vez.relogio = setTimeout(passarSegundoDaVez, 200);
   }
 
   // ------------------------------------ trocar a mesa sem recarregar
@@ -338,6 +386,12 @@
 
   document.addEventListener("submit", function (evento) {
     var formulario = evento.target;
+    // HU9: remover alguém pede confirmação (vale na sala e na mesa).
+    var pergunta = formulario.getAttribute("data-confirmar");
+    if (pergunta && !window.confirm(pergunta)) {
+      evento.preventDefault();
+      return;
+    }
     var mesa = raiz();
     if (!ehMesa || !mesa || !mesa.contains(formulario)) { return; }
     evento.preventDefault();
@@ -425,7 +479,10 @@
   }
 
   mostrarBotaoDeSom();
-  if (ehMesa) { acompanharJanela(lerEstado(inicial)); }
+  if (ehMesa) {
+    acompanharJanela(lerEstado(inicial));
+    acompanharVez(lerEstado(inicial));
+  }
   abrirCanal();
   // Marca que a tela está pronta (usado também pelos testes no navegador).
   document.documentElement.setAttribute("data-tempo-real", "pronto");

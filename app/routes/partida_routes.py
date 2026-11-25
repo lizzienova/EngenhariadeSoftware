@@ -20,7 +20,7 @@ from app.routes._apoio import (
 )
 from domain.excecoes import EstadoInvalido, JogadaInvalida
 from use_cases.excecoes import NaoEncontrado
-from domain.partida import StatusPartida
+from domain.partida import MotivoRemocao, Partida, StatusPartida
 
 bp = Blueprint("partida", __name__, url_prefix="/partidas/<int:partida_id>")
 
@@ -29,14 +29,33 @@ def _voltar(partida_id: int):
     return redirect(url_for("partida.ver", partida_id=partida_id))
 
 
+def _aviso_de_remocao(partida: Partida, motivo: MotivoRemocao) -> str:
+    if motivo is MotivoRemocao.AUSENCIA:
+        return (
+            "Você saiu da partida por ficar "
+            f"{partida.regras.faltas_para_remover} vezes seguidas sem jogar."
+        )
+    return "O anfitrião removeu você desta sala."
+
+
 @bp.get("")
 @login_obrigatorio
 @uma_acao_por_vez_na_sala
 def ver(partida_id: int):
     casos().encerrar_salas_expiradas.executar()
     casos().resolver_janela_do_nove.executar(partida_id)
+    casos().controlar_tempo_da_vez.executar(partida_id)
     partida = casos().executar_jogadas_dos_robos.executar(partida_id)
     eu = jogador_id()
+    motivo = partida.motivo_da_remocao(eu)
+    if motivo is not None:
+        # Uma tela própria (e não flash + redirecionamento): a mesa busca
+        # a página por fetch, e o aviso se perderia no caminho.
+        return render_template(
+            "removido.html",
+            nome=partida.nome,
+            aviso=_aviso_de_remocao(partida, motivo),
+        )
     if partida.status is StatusPartida.EXPIRADA:
         flash(
             "A sala ficou 30 minutos sem a partida começar e foi encerrada.",
@@ -48,7 +67,9 @@ def ver(partida_id: int):
     if not partida.tem_jogador(eu):
         raise EstadoInvalido("Essa partida já começou sem você.")
     if partida.status is StatusPartida.EM_ANDAMENTO:
-        return render_template("mesa.html", mesa=apresentar_mesa(partida, eu))
+        segundos = casos().controlar_tempo_da_vez.segundos_restantes(partida)
+        mesa = apresentar_mesa(partida, eu, segundos)
+        return render_template("mesa.html", mesa=mesa)
     return render_template("fim.html", tela=apresentar_fim(partida, eu))
 
 
@@ -84,6 +105,18 @@ def entrar(partida_id: int):
 def sair(partida_id: int):
     casos().sair_da_partida.executar(jogador_id(), partida_id)
     return redirect(url_for("lobby.index"))
+
+
+@bp.post("/remover")
+@login_obrigatorio
+@uma_acao_por_vez_na_sala
+def remover(partida_id: int):
+    """HU9: o anfitrião tira alguém da sala de espera ou da mesa."""
+    alvo = request.form.get("alvo", type=int)
+    if alvo is None:
+        raise EstadoInvalido("Escolha quem você quer remover.")
+    casos().expulsar_jogador.executar(jogador_id(), partida_id, alvo)
+    return _voltar(partida_id)
 
 
 @bp.post("/robos")

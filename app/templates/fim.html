@@ -13,7 +13,7 @@
       <span class="sobretitulo">Fim da partida · {{ tela.nome }}</span>
       <h1>{{ "Você venceu" if tela.venci else tela.vencedor ~ " venceu" }}</h1>
       <p style="color: #C9D8D0;">
-        Ficou sem cartas no turno {{ tela.turno }}. Partida de {{ tela.jogadores }} jogadores{% if tela.duracao_min %}, {{ tela.duracao_min }} min{% endif %}.
+        {% if tela.sem_adversarios %}Os outros saíram da mesa e não sobrou adversário no turno {{ tela.turno }}{% if tela.duracao_min %}, depois de {{ tela.duracao_min }} min{% endif %}.{% else %}Ficou sem cartas no turno {{ tela.turno }}. Partida de {{ tela.jogadores }} jogadores{% if tela.duracao_min %}, {{ tela.duracao_min }} min{% endif %}.{% endif %}
       </p>
     </div>
   </div>

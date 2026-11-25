@@ -15,6 +15,8 @@
      data-minha-vez="{{ 'sim' if mesa.minha_vez else 'nao' }}"
      data-janela-id="{{ mesa.janela_id }}"
      data-segundos="{{ mesa.segundos_para_bater }}"
+     data-tempo-vez="{{ mesa.segundos_da_vez if mesa.segundos_da_vez is not none else '' }}"
+     data-tempo-total="{{ mesa.tempo_da_vez }}"
      data-erro="{{ 'sim' if erros else 'nao' }}">
   <header class="mesa-topo">
     <div class="mesa-topo__info">
@@ -46,6 +48,12 @@
             <button class="btn btn--denunciar" type="submit" title="{{ o.apelido }} está com 1 carta e não avisou Duno!">Denunciar</button>
           </form>
           {% endif %}
+          {% if o.pode_remover %}
+          <form method="post" action="{{ url_for('partida.remover', partida_id=mesa.partida_id) }}" class="oponente__remover" data-confirmar="Remover {{ o.apelido }} da partida? As cartas dele voltam para o monte e ele não pode voltar.">
+            <input type="hidden" name="alvo" value="{{ o.jogador_id }}">
+            <button class="btn btn--remover" type="submit" title="Remover {{ o.apelido }} da partida" aria-label="Remover {{ o.apelido }} da partida">Remover</button>
+          </form>
+          {% endif %}
           <div class="oponente__cartas" aria-label="{{ o.cartas }} cartas">
             <span class="verso-mini" aria-hidden="true"></span>{{ o.cartas }}
           </div>
@@ -75,6 +83,19 @@
       <div class="faixa{% if erros %} faixa--erro{% elif mesa.minha_vez %} faixa--vez{% endif %}" role="status" data-faixa>
         {{ erros[0] if erros else mesa.mensagem }}
       </div>
+
+      {% if mesa.segundos_da_vez is not none %}
+      {#- HU9: o servidor manda quantos segundos faltam; a tela conta para
+          baixo e pede a mesa de novo quando chega a zero. -#}
+      <div class="tempo-vez{% if mesa.minha_vez %} tempo-vez--minha{% endif %}" data-tempo-vez-caixa>
+        <div class="tempo-vez__trilho" aria-hidden="true"><span class="tempo-vez__barra" data-tempo-barra style="width: {{ mesa.porcentagem_do_tempo }}%"></span></div>
+        <span class="tempo-vez__texto"><span data-tempo-numero>{{ mesa.segundos_da_vez }}</span> s {{ "para você jogar" if mesa.minha_vez else "para " ~ mesa.vez_de ~ " jogar" }}</span>
+      </div>
+      {% endif %}
+
+      {% if mesa.minhas_faltas %}
+      <p class="aviso-ausencia" role="alert">Você perdeu a vez por tempo {{ mesa.minhas_faltas }} {{ "vez" if mesa.minhas_faltas == 1 else "vezes" }} seguida{{ "" if mesa.minhas_faltas == 1 else "s" }}. Com {{ mesa.faltas_para_remover }}, você sai da partida.</p>
+      {% endif %}
 
       {% if mesa.deve_duno %}
       <p class="aviso-duno" role="alert">Você está com 1 carta: avise <strong>Duno!</strong> antes que alguém denuncie.</p>

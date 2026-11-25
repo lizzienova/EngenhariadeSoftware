@@ -29,6 +29,7 @@ from use_cases.adicionar_robo import AdicionarRobo
 from use_cases.avisar_duno import AvisarDuno
 from use_cases.bater_na_mesa import BaterNaMesa, ResolverJanelaDoNove
 from use_cases.comprar_carta import ComprarCarta
+from use_cases.controlar_tempo_da_vez import ControlarTempoDaVez
 from use_cases.consultar_historico import ConsultarHistorico
 from use_cases.consultar_partidas import ConsultarLobby, ObterPartida
 from use_cases.criar_partida import CriarPartida
@@ -39,6 +40,7 @@ from use_cases.descartar_cartas import DescartarCartas
 from use_cases.encerrar_salas_expiradas import EncerrarSalasExpiradas
 from use_cases.entrar_na_partida import EntrarNaPartida, SairDaPartida
 from use_cases.executar_jogadas_dos_robos import ExecutarJogadasDosRobos
+from use_cases.expulsar_jogador import ExpulsarJogador
 from use_cases.iniciar_partida import IniciarPartida
 from use_cases.jogar_carta import JogarCarta
 from use_cases.notificacao import RepositorioPartidasQueNotifica
@@ -73,6 +75,8 @@ class CasosDeUso:
     resolver_janela_do_nove: ResolverJanelaDoNove
     descartar_cartas: DescartarCartas
     denunciar_duno: DenunciarDuno
+    expulsar_jogador: ExpulsarJogador
+    controlar_tempo_da_vez: ControlarTempoDaVez
 
 
 def montar_casos_de_uso(
@@ -106,7 +110,7 @@ def montar_casos_de_uso(
             partidas, embaralhador, relogio, sorteador
         ),
         jogar_carta=JogarCarta(partidas, embaralhador, relogio),
-        comprar_carta=ComprarCarta(partidas, embaralhador),
+        comprar_carta=ComprarCarta(partidas, embaralhador, relogio),
         avisar_duno=AvisarDuno(partidas),
         executar_jogadas_dos_robos=ExecutarJogadasDosRobos(
             partidas, embaralhador, EstrategiaRoboSimples(), relogio
@@ -123,6 +127,10 @@ def montar_casos_de_uso(
         ),
         descartar_cartas=DescartarCartas(partidas, embaralhador, relogio),
         denunciar_duno=DenunciarDuno(partidas, embaralhador),
+        expulsar_jogador=ExpulsarJogador(partidas, embaralhador, relogio),
+        controlar_tempo_da_vez=ControlarTempoDaVez(
+            partidas, embaralhador, relogio
+        ),
     )
 
 

@@ -23,6 +23,7 @@ class OponenteVM:
     destaque: bool
     robo: bool
     pode_denunciar: bool
+    pode_remover: bool
 
 
 @dataclass(frozen=True)
@@ -56,9 +57,20 @@ class MesaVM:
     janela_id: str
     descarte_multiplo: bool
     deve_duno: bool
+    # HU9: tempo da vez (None quando não há contagem) e remoção.
+    segundos_da_vez: Optional[int]
+    tempo_da_vez: int
+    porcentagem_do_tempo: int
+    minhas_faltas: int
+    faltas_para_remover: int
+    sou_anfitriao: bool
 
 
-def apresentar_mesa(partida: Partida, jogador_id: int) -> MesaVM:
+def apresentar_mesa(
+    partida: Partida, jogador_id: int, segundos_da_vez: Optional[int] = None
+) -> MesaVM:
+    """``segundos_da_vez`` vem do relógio do servidor (caso de uso
+    ControlarTempoDaVez); o presenter não lê o relógio."""
     eu = partida.participante(jogador_id)
     jogaveis = partida.cartas_jogaveis(jogador_id)
     cortaveis = partida.cartas_cortaveis(jogador_id)
@@ -66,6 +78,7 @@ def apresentar_mesa(partida: Partida, jogador_id: int) -> MesaVM:
     minha_vez = partida.eh_vez_de(jogador_id)
     da_vez = partida.participante_da_vez
     embaixo = partida.descarte[-2] if len(partida.descarte) > 1 else None
+    tempo_total = int(partida.regras.tempo_da_vez.total_seconds())
 
     return MesaVM(
         partida_id=partida.id,
@@ -117,6 +130,16 @@ def apresentar_mesa(partida: Partida, jogador_id: int) -> MesaVM:
         else "",
         descarte_multiplo=partida.regras.permite_descarte_multiplo,
         deve_duno=partida.deve_duno(eu),
+        segundos_da_vez=segundos_da_vez,
+        tempo_da_vez=tempo_total,
+        porcentagem_do_tempo=(
+            round(100 * segundos_da_vez / tempo_total)
+            if segundos_da_vez is not None and tempo_total
+            else 0
+        ),
+        minhas_faltas=eu.faltas_seguidas,
+        faltas_para_remover=partida.regras.faltas_para_remover,
+        sou_anfitriao=partida.anfitriao_id == jogador_id,
     )
 
 
@@ -156,6 +179,11 @@ def _oponente(
         situacao = "Próximo a jogar"
     else:
         situacao = "Robô" if participante.robo else "Aguardando"
+    if participante.faltas_seguidas and not participante.desconectado:
+        limite = partida.regras.faltas_para_remover
+        situacao += (
+            f" · {participante.faltas_seguidas}/{limite} vezes sem jogar"
+        )
     return OponenteVM(
         jogador_id=participante.jogador_id,
         apelido=participante.apelido,
@@ -165,6 +193,7 @@ def _oponente(
         destaque=da_vez or situacao == "Avisou Duno!",
         robo=participante.robo,
         pode_denunciar=partida.deve_duno(participante),
+        pode_remover=partida.anfitriao_id == jogador_id,
     )
 
 

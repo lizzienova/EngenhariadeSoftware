@@ -126,6 +126,7 @@ python scripts/gerar_capturas.py   # regenera as imagens de docs/telas
 | HU6 | H12 | Como jogador, quero ver o resultado e meu histórico de partidas. | `ConsultarHistorico`, `ObterPartida` | 6, 7 |
 | HU7 | H13–H16 | Como jogador, quero responder a um +2 ou +4 com outra carta permitida, para passar a compra adiante como fazemos em casa. | `JogarCarta`, `ComprarCarta` (com `RegrasDaCasa`) | 4 |
 | HU8 | H19, H20 | Como jogador, quero cortar com uma carta idêntica fora da minha vez e bater na mesa quando sair um 9, como fazemos em casa. | `CortarCarta`, `BaterNaMesa`, `ResolverJanelaDoNove` | 4 |
+| HU9 | (fora do Jira) | Como anfitrião, quero remover jogadores da sala ou da mesa; e como jogador, quero um tempo para cada jogada, para que a partida não trave quando alguém some. | `ExpulsarJogador`, `ControlarTempoDaVez` | 3, 4 |
 
 A coluna *Backlog* liga cada história aos IDs do backlog no Jira. O
 enabler de tempo real (EN01) tem o caso de uso `SinalizarPresenca`, e o
@@ -183,6 +184,24 @@ um +2 acumulado, um +2 idêntico corta e soma. Quando sai um **9**, todos
 têm 5 segundos para *Bater na mesa*: quem bate por último compra 1, e quem
 não bate a tempo também compra 1. Na janela do 9, só corta quem já bateu.
 A regra do 7 (silêncio) foi retirada, porque o jogo não tem voz.
+
+**HU9: tempo da vez e poderes do anfitrião.** cada jogada tem **30
+segundos**. Quem não joga a tempo perde a vez e compra, como se tivesse
+comprado (1 carta, ou o total de uma compra acumulada). Quem perde a vez
+por tempo **3 vezes seguidas** sai da partida por ausência; jogar, comprar,
+cortar ou bater na mesa zera a contagem. A mesa mostra uma barra com os
+segundos que faltam para todos (com tique sonoro nos 5 últimos para quem
+está na vez), e quem já perdeu a vez por tempo vê um aviso. Na janela do 9
+e na vez dos robôs, o tempo não conta; quando a janela fecha, a vez recomeça
+do zero. O **anfitrião** tem o botão *Remover* na sala de espera e na mesa
+(com confirmação). Quem é removido, pelo anfitrião ou por ausência, vê uma
+tela com o motivo e não pode voltar para aquela sala (robôs podem). Na
+mesa, as cartas de quem saiu voltam para o fundo do monte; se era a vez
+dele, ela passa para o seguinte no sentido do jogo, e uma compra acumulada
+contra ele é cancelada. Se sobrar um só jogador, ou só robôs, a partida
+acaba e vence quem tem menos cartas. Se o anfitrião sai por ausência, o
+cargo passa para a primeira pessoa (não robô) da mesa. Os valores ficam em
+`Regras.tempo_da_vez` e `Regras.faltas_para_remover`.
 
 **Mesa (regras da casa e interação):**
 
@@ -266,6 +285,13 @@ para montar as telas; isso continua apontando para dentro.
   `NotificadorSala`. A implementação é `NotificadorWebSocket`
   (`infra/notificador_websocket.py`), ligada no container; nenhum caso de
   uso conhece WebSocket.
+- **Tempo da vez (HU9)** (`use_cases/controlar_tempo_da_vez.py`): como a
+  janela do 9, roda de forma preguiçosa. Cada comando que recebe o horário
+  marca o início da vez nova (`Partida.vez_desde`); a rota da mesa chama
+  `ControlarTempoDaVez` antes dos robôs, e a tela, que recebe do servidor
+  quantos segundos faltam (não usa o relógio do aparelho), pede a mesa de
+  novo quando a contagem chega a zero. Não há thread nem tarefa agendada no
+  servidor.
 - **Ordem de chegada (EN04)** (`app/travas.py`): as rotas de uma sala
   passam por uma trava por sala, então duas ações simultâneas na mesma sala
   são processadas uma depois da outra, na ordem de chegada, e nenhuma
@@ -298,7 +324,7 @@ para montar as telas; isso continua apontando para dentro.
   se a mudança chega aos outros da sala em até 500 ms, se a sala B não
   recebe eventos da sala A e se WS sem criptografia é recusado.
 
-305 testes, com 99% de cobertura em `domain/` e `use_cases/`. O estilo é
+362 testes, com 99% de cobertura em `domain/` e `use_cases/`. O estilo é
 verificado com `flake8` (PEP-8, até 79 colunas).
 
 **Integração contínua (EN03):** a cada push e pull request para a `main`,

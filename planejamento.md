@@ -883,6 +883,40 @@ sem janela não desce abaixo de ~492 px, então as fotos cortavam a página;
 as fotos corretas, com a página num quadro de 360 px, mostram que as telas
 cabem.
 
+### Leva extra 2: tempo da vez e remover jogadores (25/11/2026) ✅ concluída
+
+**Pedidos:** o anfitrião poder remover jogadores; um tempo para cada
+jogada; e tirar da partida quem perde a vez por tempo 2 ou 3 vezes seguidas.
+
+| Pergunta | Decisão |
+| -------- | ------- |
+| Tempo para jogar | 30 s. Dá para descartar várias cartas e escolher a cor do curinga no celular; com 10 jogadores, uma volta na mesa com todos esgotando o tempo leva 5 min. Com 15 a 20 s, o descarte de várias aperta; com 60 s, a partida arrasta. |
+| Quantas vezes seguidas até sair | 3. Com 2, uma queda de conexão mais uma distração já tiram a pessoa; 3 vezes de 30 s dão 90 s de ausência, acima dos 60 s que já marcam *Sem conexão*. |
+| O que acontece quando o tempo acaba | Perde a vez e compra como se tivesse comprado (1 carta, ou o total da compra acumulada), para que esperar o tempo acabar não seja um jeito de fugir da compra. |
+
+**Decisões tomadas sem perguntar:** quem é removido (pelo anfitrião ou por
+ausência) não pode voltar para a mesma sala, porque senão a remoção não
+adiantaria numa sala com código; robôs podem voltar. As cartas de quem sai
+vão para o fundo do monte. Se era a vez de quem saiu, a vez passa para o
+seguinte no sentido do jogo, e uma compra acumulada contra ele é cancelada.
+Se sobrar só uma pessoa, ou só robôs, a partida acaba e vence quem tem menos
+cartas. Na janela do 9 e na vez dos robôs, o tempo não conta. Jogar,
+comprar, cortar ou bater na mesa zera a contagem de vezes sem jogar.
+
+**Como ficou:** `Partida.expulsar` e `Partida.estourar_tempo_da_vez`, com
+os valores em `Regras.tempo_da_vez` e `Regras.faltas_para_remover`; casos
+de uso `ExpulsarJogador` e `ControlarTempoDaVez`; rota `POST
+/partidas/<id>/remover`; barra de tempo na mesa, botões *Remover* na sala e
+na mesa e a tela `removido.html`. `ComprarCarta` passou a receber o
+`Relogio`, para marcar o início da vez seguinte.
+
+**Verificação:** 362 testes (49 novos) e `flake8`. Além disso, a mesa foi
+aberta num DOM simulado (jsdom), com o `tempo_real.js` da própria página e a
+vez reduzida para 6 s só nesse teste: a contagem desceu até zero, a tela pediu
+a mesa de novo, o servidor passou a vez três vezes e tirou o jogador, que
+passou a ver o aviso de ausência. As imagens de `docs/telas/` não foram
+regeneradas (o script precisa de um navegador, que não estava disponível).
+
 ## 7. Mapa etapa × Jira
 
 | Etapa | Itens do backlog | Sprint |

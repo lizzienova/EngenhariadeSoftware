@@ -73,12 +73,14 @@ def apresentar_lobby(lobby: Lobby) -> LobbyVM:
 # --------------------------------------------------------------------
 @dataclass(frozen=True)
 class JogadorSalaVM:
+    jogador_id: int
     apelido: str
     avatar: AvatarVM
     anfitriao: bool
     voce: bool
     robo: bool
     desconectado: bool
+    pode_remover: bool
 
 
 @dataclass(frozen=True)
@@ -100,6 +102,8 @@ class SalaVM:
     minutos_para_expirar: int
     versao: int
     acumula_compra: bool
+    segundos_da_vez: int
+    faltas_para_remover: int
 
 
 def apresentar_sala(partida: Partida, jogador_id: int) -> SalaVM:
@@ -112,12 +116,14 @@ def apresentar_sala(partida: Partida, jogador_id: int) -> SalaVM:
         privada=partida.privada,
         jogadores=[
             JogadorSalaVM(
+                jogador_id=p.jogador_id,
                 apelido=p.apelido,
                 avatar=avatar_vm(p.avatar),
                 anfitriao=p.jogador_id == partida.anfitriao_id,
                 voce=p.jogador_id == jogador_id,
                 robo=p.robo,
                 desconectado=p.desconectado,
+                pode_remover=sou_anfitriao and p.jogador_id != jogador_id,
             )
             for p in partida.participantes
         ],
@@ -136,6 +142,8 @@ def apresentar_sala(partida: Partida, jogador_id: int) -> SalaVM:
         minutos_para_expirar=int(TEMPO_PARA_EXPIRAR.total_seconds() // 60),
         versao=partida.versao,
         acumula_compra=regras.acumula_compra,
+        segundos_da_vez=int(regras.tempo_da_vez.total_seconds()),
+        faltas_para_remover=regras.faltas_para_remover,
     )
 
 
@@ -162,6 +170,9 @@ class FimVM:
     jogadores: int
     duracao_min: Optional[int]
     linhas: List[LinhaClassificacaoVM]
+    # HU9: a partida acabou porque os outros saíram (não por ficar sem
+    # cartas).
+    sem_adversarios: bool
 
 
 def apresentar_fim(partida: Partida, jogador_id: int) -> FimVM:
@@ -189,4 +200,5 @@ def apresentar_fim(partida: Partida, jogador_id: int) -> FimVM:
             )
             for posicao, p in enumerate(partida.classificacao(), start=1)
         ],
+        sem_adversarios=bool(vencedor.mao),
     )
